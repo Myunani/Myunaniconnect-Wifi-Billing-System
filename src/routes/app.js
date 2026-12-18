@@ -24,6 +24,7 @@ router.use(async (req, res, next) => {
     if (!t) return req.session.destroy(() => res.redirect('/login'));
     res.locals.tenant = t;
     res.locals.isOwner = req.session.user.role === 'owner';
+    res.locals.newMessages = (await pool.query("SELECT count(*)::int n FROM portal_messages WHERE tenant_id=$1 AND status='new'", [t.id])).rows[0].n;
     next();
   } catch (e) { next(e); }
 });
@@ -190,6 +191,25 @@ router.post('/vouchers/:id/void', owner, async (req, res, next) => {
 });
 
 // ---------- Malipo
+// ---------- Ujumbe wa wateja kutoka kwenye portal (mmiliki na wauzaji wote wanaona, ili yeyote amsaidie mteja)
+router.get('/messages', async (req, res, next) => {
+  try {
+    const all = req.query.all === '1';
+    const { rows } = await pool.query(`SELECT m.*, d.name device, u.name done_name FROM portal_messages m LEFT JOIN devices d ON d.id=m.device_id
+      LEFT JOIN users u ON u.id=m.done_by WHERE m.tenant_id=$1 ${all ? '' : "AND (m.status='new' OR m.done_at > now() - interval '24 hours')"}
+      ORDER BY (m.status='new') DESC, m.created_at DESC LIMIT 200`, [T(req)]);
+    res.render('app/messages', { title: 'Ujumbe wa wateja', rows, all });
+  } catch (e) { next(e); }
+});
+router.post('/messages/:id/done', async (req, res, next) => {
+  try {
+    const r = await pool.query("UPDATE portal_messages SET status='done', done_by=$3, done_at=now() WHERE id=$1 AND tenant_id=$2 AND status='new'",
+      [int(req.params.id), T(req), req.session.user.id]);
+    flash(req, r.rowCount ? 'success' : 'warn', r.rowCount ? 'Imewekwa kuwa imeshughulikiwa.' : 'Ujumbe huu ulishashughulikiwa.');
+    res.redirect('/app/messages');
+  } catch (e) { next(e); }
+});
+
 router.get('/payments', owner, async (req, res, next) => {
   try {
     const rows = (await pool.query(`SELECT p.*, k.name pkg, v.code FROM payments p JOIN packages k ON k.id=p.package_id

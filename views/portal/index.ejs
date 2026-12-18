@@ -51,6 +51,30 @@
       <button class="wf-btn wf-dark">Unganisha</button>
     </form>
   </section>
+  <section class="wf-card" id="msaada">
+    <% if (help.sent) { %>
+      <h2>Ujumbe umetumwa ✓</h2>
+      <p class="wf-ok">Mmiliki wa WiFi ameupokea na atakupigia au kukutumia ujumbe kwenye namba uliyoweka.<%= d.support_phone ? ' Kama ni haraka, piga ' + nicePhone(d.support_phone) + '.' : '' %></p>
+    <% } else { %>
+    <details class="wf-help" <%= help.err || error ? 'open' : '' %>>
+      <summary><b>Una shida kuunganisha?</b><small>Tuma ujumbe kwa mmiliki wa WiFi</small></summary>
+      <% if (help.err) { %><p class="wf-err" role="alert"><%= help.err %></p><% } %>
+      <form method="post" action="/p/<%= d.code %>/msg">
+        <input type="hidden" name="ctx" value="<%= ctx %>">
+        <input type="hidden" name="error" value="<%= error %>">
+        <label class="wf-hp" aria-hidden="true">Usijaze hapa <input name="website" tabindex="-1" autocomplete="off"></label>
+        <label class="wf-lbl">Namba yako ya simu
+          <input type="tel" name="phone" inputmode="tel" autocomplete="tel" placeholder="07XX XXX XXX" maxlength="16" required></label>
+        <label class="wf-lbl">Vocha (kama unayo)
+          <input name="voucher" class="wf-code-sm" value="<%= help.voucher %>" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="20"></label>
+        <label class="wf-lbl">Shida ni nini?
+          <textarea name="body" rows="3" maxlength="500" required placeholder="Mf. nimelipa lakini sijapata vocha / vocha inakataa"></textarea></label>
+        <button class="wf-btn wf-dark">Tuma ujumbe</button>
+        <p class="wf-muted small">Namba yako inaonekana kwa mmiliki wa WiFi hii tu, ili akupigie.</p>
+      </form>
+    </details>
+    <% } %>
+  </section>
   <p class="wf-foot"><%= d.support_phone ? 'Msaada: ' + nicePhone(d.support_phone) + ' · ' : '' %>Inaendeshwa na <%= brand %></p>
 </main>
 </body>

@@ -1,5 +1,6 @@
 <%- include('../partials/header') %>
 <div class="head"><h1>Habari, <%= user.name.split(' ')[0] %></h1><a class="btn primary" href="/app/vouchers">+ Tengeneza vocha</a></div>
+<% if (newMessages) { %><a class="flash warn msg-alert" href="/app/messages">📩 Una ujumbe <b><%= newMessages %></b> mpya kutoka kwa wateja wenye shida ya kuunganisha. Fungua →</a><% } %>
 <div class="stats">
   <div class="stat"><span>Mauzo leo</span><b><%= money(today.s) %></b><small><%= today.n %> vocha zimeanza</small></div>
   <div class="stat"><span>Mauzo mwezi huu</span><b><%= money(month.sales) %></b><small><%= month.vouchers %> vocha</small></div>

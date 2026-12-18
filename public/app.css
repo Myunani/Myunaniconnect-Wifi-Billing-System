@@ -120,3 +120,12 @@ table.facts th { width:45%; font-weight:600; color:var(--mut); text-transform:no
 /* kasi ya mteja: thamani ya sasa juu, kikomo cha kifurushi chini */
 td.spd b { display: block; font-variant-numeric: tabular-nums; white-space: nowrap; }
 td.spd small { display: block; color: var(--muted, #6b7280); font-size: .75rem; white-space: nowrap; }
+/* ujumbe wa wateja kutoka kwenye portal */
+.msg-card.new { border-left: 4px solid var(--warn, #b45309); }
+.msg-top { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap; }
+.msg-body { font-size:1.05rem; margin:10px 0; white-space:pre-wrap; overflow-wrap:anywhere; }
+.msg-facts { margin:0 0 12px; padding:10px 12px 10px 28px; background:#FBF6F0; border-radius:10px; }
+.msg-facts li { margin:2px 0; }
+.msg-actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+.nav-count { display:inline-block; min-width:20px; padding:1px 6px; margin-left:6px; border-radius:99px; background:#F59E0B; color:#2B1206; font-size:12px; font-weight:800; text-align:center; }
+.msg-alert { display:block; text-decoration:none; }

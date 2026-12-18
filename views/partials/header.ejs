@@ -18,6 +18,7 @@
           <% L('/app/packages', 'Vifurushi', at('/app/packages')) %>
         <% } %>
         <% L('/app/vouchers', 'Vocha', at('/app/vouchers')) %>
+        <a href="/app/messages" class="<%= at('/app/messages') ? 'on' : '' %>">Ujumbe<% if (typeof newMessages !== 'undefined' && newMessages) { %><span class="nav-count" aria-label="<%= newMessages %> mpya"><%= newMessages %></span><% } %></a>
         <% if (user.role === 'owner') { %>
           <% L('/app/payments', 'Malipo ya simu', at('/app/payments')) %>
           <% L('/app/staff', 'Wauzaji', at('/app/staff')) %>

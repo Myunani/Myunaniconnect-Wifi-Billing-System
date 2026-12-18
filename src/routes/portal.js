@@ -10,7 +10,7 @@ const vendorsMod = require('../vendors');
 const vouchers = require('../vouchers');
 const pay = require('../pay');
 const secret = require('../secret');
-const { duration } = require('../util');
+const { duration, phone255, normCode, normMac } = require('../util');
 
 const router = express.Router();
 const { vendors } = vendorsMod;
@@ -66,7 +66,8 @@ router.get('/p/:code', limit(600), async (req, res, next) => {
     const v = vendors[d.vendor];
     const ctx = v.ctx(req.query);
     const p = pay.active(d.tenant);
-    render(res, 'portal/index', { d, ctx: enc(ctx), packages: await packagesOf(d.tenant_id), duration, canPay: !!p, mock: p === pay.providers.mock,
+    const help = { sent: req.query.sent === '1', err: String(req.query.herr || '').slice(0, 120), voucher: normCode(req.query.mcv || '') || '' };
+    render(res, 'portal/index', { d, ctx: enc(ctx), packages: await packagesOf(d.tenant_id), duration, canPay: !!p, mock: p === pay.providers.mock, help,
       off: d.tenant.status !== 'active', error: niceError(req.query.err || v.error(ctx)), title: d.portal_title || d.tenant_name, color: /^#[0-9a-f]{6}$/i.test(d.portal_color || '') ? d.portal_color : '#E8620F' });
   } catch (e) { next(e); }
 });
@@ -99,8 +100,9 @@ router.post('/p/:code/go', limit(200), async (req, res, next) => {
     if (!d) return res.status(404).render('error', { title: 'Haipatikani', message: 'WiFi hii haijasajiliwa.' });
     const ctx = dec(req.body.ctx);
     const v = vendors[d.vendor];
-    const back = (msg) => res.redirect(303, `/p/${d.code}?${new URLSearchParams({ ...ctx, err: msg, error: '' })}`);
     const code = String(req.body.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    // mcv: vocha iliyokataliwa, ili fomu ya "Una shida?" iijaze yenyewe
+    const back = (msg) => res.redirect(303, `/p/${d.code}?${new URLSearchParams({ ...ctx, err: msg, error: '', mcv: code.slice(0, 20) })}`);
     if (d.tenant.status !== 'active') return back('Huduma imesimamishwa. Wasiliana na mmiliki wa WiFi.');
     const vo = await vouchers.find(d.tenant_id, code);
     const why = vouchers.problem(vo, v.mac(ctx));
@@ -112,6 +114,52 @@ router.post('/p/:code/go', limit(200), async (req, res, next) => {
     }
     const origin = out.form ? new URL(out.form.action).origin : null;
     render(res, 'portal/handoff', { d, code: vo.code, form: out.form || null, redirect: out.redirect || null, manual: false, voucher: vo, duration }, origin);
+  } catch (e) { next(e); }
+});
+
+// Mteja ana shida ya kuunganisha: anatuma ujumbe kwa mmiliki (namba yake ya simu ni lazima ili apigiwe).
+// Mfumo unaambatanisha uchunguzi: hali ya vocha aliyoiweka na malipo yake ya karibuni.
+const msgLimit = rateLimit({ windowMs: 60 * 60e3, limit: 6, standardHeaders: true, legacyHeaders: false,
+  keyGenerator: (req) => `${req.ip}|${String(req.params.code || '').toUpperCase()}`,
+  handler: (req, res) => res.status(429).send('Umetuma ujumbe mingi. Subiri kidogo, mmiliki ataujibu uliotuma.') });
+router.post('/p/:code/msg', limit(200), msgLimit, async (req, res, next) => {
+  try {
+    const s = req.get('sec-fetch-site');
+    if (s && s !== 'same-origin' && s !== 'none') return res.status(403).send('Ombi batili');
+    const d = await loadDevice(req.params.code);
+    if (!d) return res.status(404).render('error', { title: 'Haipatikani', message: 'WiFi hii haijasajiliwa.' });
+    const b = req.body || {};
+    const ctx = dec(b.ctx);
+    const v = vendors[d.vendor];
+    const voucher = normCode(b.voucher || '') || null;
+    const back = (q) => res.redirect(303, `/p/${d.code}?${new URLSearchParams({ ...ctx, ...q })}#msaada`);
+    if (b.website) return back({ sent: '1' }); // mtego wa roboti: tunajifanya imefaulu
+    const phone = phone255(b.phone);
+    const body = String(b.body || '').replace(/\s+/g, ' ').trim().slice(0, 500);
+    // kosa la fomu: rudisha pia kosa la kuunganisha alilokuwa ameliona, lisipotee kwenye ujumbe
+    const keep = { mcv: voucher || '', err: String(b.error || '').slice(0, 200) };
+    if (!phone) return back({ herr: 'Weka namba sahihi ya simu (mf. 0712 345 678).', ...keep });
+    if (body.length < 3) return back({ herr: 'Andika ujumbe wako kwa ufupi.', ...keep });
+    // kifaa kimoja kisijaze ujumbe: zaidi ya 40 kwa saa = puuza kimya
+    const { rows: [c] } = await pool.query("SELECT count(*)::int n FROM portal_messages WHERE device_id=$1 AND created_at > now() - interval '1 hour'", [d.id]);
+    if (c.n >= 40) return back({ sent: '1' });
+    const mac = normMac(v.mac(ctx)) || null;
+    const notes = [];
+    if (voucher) {
+      const vo = await vouchers.find(d.tenant_id, voucher);
+      const why = vouchers.problem(vo, mac);
+      notes.push(`Vocha ${voucher}: ${why || (vo.status === 'active' ? 'iko sawa, inatumika' : 'iko sawa, haijaanza kutumika')}` +
+        (vo ? ` (${vo.status}${vo.expires_at ? ', inaisha ' + new Date(vo.expires_at).toLocaleString('sw-TZ', { timeZone: 'Africa/Dar_es_Salaam' }) : ''})` : ''));
+    }
+    const { rows: [pm] } = await pool.query(`SELECT p.status, p.amount, p.reference, p.created_at, v.code FROM payments p LEFT JOIN vouchers v ON v.id=p.voucher_id
+      WHERE p.tenant_id=$1 AND p.phone=$2 AND p.created_at > now() - interval '24 hours' ORDER BY p.created_at DESC LIMIT 1`, [d.tenant_id, phone]);
+    if (pm) notes.push(`Malipo ya mwisho ya namba hii (saa 24): Tsh ${pm.amount}, ${{ paid: 'yamelipwa', failed: 'yameshindikana', pending: 'yanasubiri' }[pm.status] || pm.status}` +
+      `${pm.code ? ', vocha ' + pm.code : ''}, kumb. ${pm.reference}`);
+    else notes.push('Hakuna malipo ya simu kutoka namba hii saa 24 zilizopita.');
+    if (d.tenant.status !== 'active') notes.push('Akaunti ya mpangaji haiko "active": wateja wote wanakataliwa.');
+    await pool.query(`INSERT INTO portal_messages (tenant_id, device_id, phone, voucher, body, mac, error, diagnosis) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+      [d.tenant_id, d.id, phone, voucher, body, mac, String(b.error || '').slice(0, 200) || null, notes.join('\n')]);
+    back({ sent: '1' });
   } catch (e) { next(e); }
 });
 

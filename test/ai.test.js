@@ -10,7 +10,7 @@ test('zana kwa kila aina ya mtumiaji', () => {
   const admin = names('admin'), owner = names('owner'), staff = names('staff');
   assert.ok(admin.includes('server_update') && admin.includes('set_tenant_status'));
   assert.ok(!owner.some((n) => n.startsWith('server_') || n === 'set_tenant_status' || n === 'list_tenants'));
-  assert.deepStrictEqual(staff.sort(), ['business_overview', 'create_vouchers', 'find_voucher', 'list_packages', 'list_vouchers', 'online_users']);
+  assert.deepStrictEqual(staff.sort(), ['business_overview', 'create_vouchers', 'customer_messages', 'find_voucher', 'list_packages', 'list_vouchers', 'online_users']);
   for (const t of tools.all) {
     assert.strictEqual(t.schema.type, 'object', t.name);
     if (t.write) assert.ok(typeof t.prepare === 'function' && typeof t.execute === 'function', t.name);

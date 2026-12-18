@@ -1,0 +1,31 @@
+<%- include('../partials/header') %>
+<div class="head"><h1>Ujumbe wa wateja</h1>
+  <a class="btn" href="/app/messages<%= all ? '' : '?all=1' %>"><%= all ? 'Mpya tu' : 'Onyesha yote' %></a></div>
+<p class="muted small">Wateja wenye shida ya kuunganisha wanatuma ujumbe kutoka kwenye ukurasa wa WiFi. Mfumo unaambatanisha hali ya vocha yao na malipo yao ya karibuni.
+  Mpigie au mtumie WhatsApp, kisha bonyeza <b>Imeshughulikiwa</b>.</p>
+<% if (!rows.length) { %>
+<section class="card"><p class="muted">Hakuna ujumbe <%= all ? '' : 'mpya ' %>kwa sasa. 👍</p></section>
+<% } %>
+<% rows.forEach(m => { const wa = String(m.phone).replace(/\D/g, ''); %>
+<section class="card msg-card<%= m.status === 'new' ? ' new' : '' %>">
+  <div class="msg-top">
+    <div><b><%= nicePhone(m.phone) %></b>
+      <span class="small muted"> · <%= dateTime(m.created_at) %><%= m.device ? ' · ' + m.device : '' %></span></div>
+    <% if (m.status === 'new') { %><span class="pill warn">Mpya</span><% } else { %><span class="pill good">Imeshughulikiwa<%= m.done_name ? ' · ' + m.done_name.split(' ')[0] : '' %></span><% } %>
+  </div>
+  <p class="msg-body"><%= m.body %></p>
+  <% if (m.voucher || m.error || m.diagnosis) { %>
+  <ul class="msg-facts small">
+    <% if (m.error) { %><li>Ujumbe aliouona: <b><%= m.error %></b></li><% } %>
+    <% String(m.diagnosis || '').split('\n').filter(Boolean).forEach(x => { %><li><%= x %></li><% }) %>
+    <% if (m.mac) { %><li class="muted">Kifaa cha mteja: <code><%= m.mac %></code></li><% } %>
+  </ul><% } %>
+  <div class="msg-actions">
+    <a class="btn small" href="tel:+<%= wa %>">📞 Piga</a>
+    <a class="btn small" href="https://wa.me/<%= wa %>" target="_blank" rel="noopener">WhatsApp</a>
+    <% if (m.voucher) { %><a class="btn small" href="/app/vouchers?q=<%= encodeURIComponent(m.voucher) %>">Angalia vocha</a><% } %>
+    <% if (m.status === 'new') { %><form class="inline" method="post" action="/app/messages/<%= m.id %>/done"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn small primary">✓ Imeshughulikiwa</button></form><% } %>
+  </div>
+</section>
+<% }) %>
+<%- include('../partials/footer') %>

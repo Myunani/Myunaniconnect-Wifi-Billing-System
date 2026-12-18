@@ -29,6 +29,9 @@ aidhinishwe. "suspended" = wateja wake hawawezi kuingia kabisa.
   (kutoka kwa mteja), download = Acct-Output. Router za MikroTik zilizowekwa kabla ya Desemba 2026 zinaripoti kila dakika 5
   (script ya zamani "radius-interim-update=5m"); kuendesha script mpya ya kifaa kunaifanya dakika 1. Kasi isipoonekana kabisa:
   router haitumi accounting (radius-accounting=no) au haifiki seva kwenye UDP 1813.
+- Portal ina sehemu "Una shida kuunganisha?": mteja anaweka simu, vocha (hiari) na ujumbe. Ujumbe unaonekana kwenye ukurasa
+  "Ujumbe" (/app/messages) kwa mmiliki na wauzaji, pamoja na uchunguzi wa mfumo (hali ya vocha, malipo ya simu ya saa 24).
+  Mmiliki/muuzaji anampigia au kumtumia WhatsApp mteja, kisha anabonyeza "Imeshughulikiwa". Zana: customer_messages.
 - Mauzo yanahesabiwa vocha inapoanza kutumika. Vocha za "payment" zinatoka kwa malipo ya simu; "manual" zimetengenezwa na muuzaji.
 - Vocha inakataliwa kama: haipo/imeandikwa vibaya, imefutwa, muda umeisha, data imeisha, inatumika kwenye vifaa vingi kuliko
   kifurushi kinavyoruhusu, au mpangaji si "active".

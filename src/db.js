@@ -167,6 +167,23 @@ ALTER TABLE tenants ADD COLUMN IF NOT EXISTS email TEXT;
 ALTER TABLE tenants ADD COLUMN IF NOT EXISTS billing_mode TEXT NOT NULL DEFAULT 'percent';
 ALTER TABLE tenants ADD COLUMN IF NOT EXISTS fixed_fee INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE invoices ADD COLUMN IF NOT EXISTS mode TEXT NOT NULL DEFAULT 'percent';
+-- Ujumbe kutoka kwa wateja kwenye portal (shida ya kuunganisha): mmiliki/muuzaji anaona na kumpigia mteja
+CREATE TABLE IF NOT EXISTS portal_messages (
+  id BIGSERIAL PRIMARY KEY,
+  tenant_id INTEGER NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  device_id INTEGER REFERENCES devices(id) ON DELETE SET NULL,
+  phone TEXT NOT NULL,
+  voucher TEXT,
+  body TEXT NOT NULL,
+  mac TEXT,
+  error TEXT,
+  diagnosis TEXT,
+  status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new','done')),
+  done_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  done_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS portal_messages_tenant ON portal_messages (tenant_id, status, created_at DESC);
 -- kasi ya sasa ya kila kikao (byte kwa sekunde), kutoka tofauti ya Interim-Update mbili; up = upload ya mteja
 ALTER TABLE sessions ADD COLUMN IF NOT EXISTS rate_up BIGINT;
 ALTER TABLE sessions ADD COLUMN IF NOT EXISTS rate_down BIGINT;
