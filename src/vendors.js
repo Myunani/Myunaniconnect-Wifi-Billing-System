@@ -90,7 +90,7 @@ function mikrotikScript(device, { base, host, radiusIp }) {
 }
 /radius remove [find comment="${C}"]
 /radius add service=hotspot address=${radiusIp} secret="${q(device.secret)}" authentication-port=1812 accounting-port=1813 timeout=3s comment="${C}"
-/ip hotspot profile set [find] use-radius=yes radius-accounting=yes radius-interim-update=5m login-by=http-pap,http-chap,cookie
+/ip hotspot profile set [find] use-radius=yes radius-accounting=yes radius-interim-update=received login-by=http-pap,http-chap,cookie
 /ip hotspot walled-garden remove [find comment="${C}"]
 /ip hotspot walled-garden add dst-host="${q(host)}" comment="${C}"
 /ip hotspot walled-garden ip remove [find comment="${C}"]

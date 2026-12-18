@@ -3,7 +3,7 @@
 <div class="stats">
   <div class="stat"><span>Mauzo leo</span><b><%= money(today.s) %></b><small><%= today.n %> vocha zimeanza</small></div>
   <div class="stat"><span>Mauzo mwezi huu</span><b><%= money(month.sales) %></b><small><%= month.vouchers %> vocha</small></div>
-  <div class="stat"><span>Wako hewani</span><b><%= online.n %></b><small>wateja sasa hivi</small></div>
+  <div class="stat"><span>Wako hewani</span><b data-live="n"><%= online.n %></b><small data-live="sum">↓ <%= speed(online.down || 0) %> · ↑ <%= speed(online.up || 0) %></small></div>
   <div class="stat"><span>Vifaa hewani</span><b><%= counts.live %> / <%= counts.devices %></b><small><%= counts.unused %> vocha hazijatumika</small></div>
 </div>
 <% if (user.role === 'owner' && (!counts.devices || !counts.packages)) { %>
@@ -16,16 +16,22 @@
   </ol>
 </section>
 <% } %>
-<section class="card">
-  <h2>Wateja walio hewani</h2>
+<section class="card" id="online" data-refresh="30">
+  <h2>Wateja walio hewani <small class="muted">(<%= online.n %>, inasasishwa kila sekunde 30)</small></h2>
+  <% if (sessions.length) { %><p class="small muted">Jumla sasa hivi: <b>↓ <%= speed(online.down || 0) %></b> download · <b>↑ <%= speed(online.up || 0) %></b> upload.
+    Kasi ni wastani wa dakika iliyopita, kama router inavyoripoti.</p><% } %>
   <% if (!sessions.length) { %><p class="muted">Hakuna mteja aliyeunganishwa sasa hivi.</p><% } else { %>
   <div class="scroll"><table>
-    <tr><th>Vocha</th><th>Kifurushi</th><th>Kifaa</th><th>MAC</th><th>Data</th><th>Muda uliobaki</th></tr>
+    <tr><th>Vocha</th><th>Kifurushi</th><th>Kifaa</th><th>MAC</th><th>↓ Download</th><th>↑ Upload</th><th>Data</th><th>Muda uliobaki</th></tr>
     <% sessions.forEach(s => { %>
     <tr><td><code><%= s.username %></code></td><td><%= s.pkg || '-' %></td><td><%= s.device || '-' %></td><td class="small"><code><%= s.mac || '-' %></code></td>
+      <td class="spd"><b><%= s.fresh ? speed(s.rate_down) : '…' %></b><% if (s.pkg_down) { %><small>kikomo <%= s.pkg_down %></small><% } %></td>
+      <td class="spd"><b><%= s.fresh ? speed(s.rate_up) : '…' %></b><% if (s.pkg_up) { %><small>kikomo <%= s.pkg_up %></small><% } %></td>
       <td><%= bytes(Number(s.bytes_in) + Number(s.bytes_out)) %></td>
-      <td><%= s.expires_at ? duration(Math.max(0, Math.round((new Date(s.expires_at) - Date.now()) / 60000))) : '-' %></td></tr>
+      <% const left = s.expires_at ? Math.round((new Date(s.expires_at) - Date.now()) / 60000) : null; %>
+      <td><%= left == null ? '-' : left > 0 ? duration(left) : 'Umeisha' %></td></tr>
     <% }) %>
-  </table></div><% } %>
+  </table></div>
+  <p class="small muted">"…" = bado inapimwa (taarifa ya kwanza ya kasi inafika ndani ya dakika 1–5 baada ya mteja kuunganishwa).</p><% } %>
 </section>
 <%- include('../partials/footer') %>

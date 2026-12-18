@@ -248,14 +248,20 @@ tool('sales_report', {
 
 tool('online_users', {
   roles: ['owner', 'staff'],
-  description: 'Wateja walio hewani sasa: kifaa, vocha, MAC, data waliyotumia, muda unaoisha.',
+  description: 'Wateja walio hewani sasa: idadi, kasi ya download/upload ya kila mmoja na jumla (wastani wa dakika iliyopita), kikomo cha kifurushi, kifaa, vocha, MAC, data, muda unaoisha.',
   schema: obj(),
   async run(ctx) {
-    const rows = (await pool.query(`SELECT s.*, d.name device, p.name pkg, v.expires_at FROM sessions s LEFT JOIN devices d ON d.id=s.device_id
+    const rows = (await pool.query(`SELECT s.*, (s.rate_at > now() - interval '11 minutes') fresh, d.name device, p.name pkg, p.rate_up pkg_up, p.rate_down pkg_down, v.expires_at
+      FROM sessions s LEFT JOIN devices d ON d.id=s.device_id
       LEFT JOIN vouchers v ON v.id=s.voucher_id LEFT JOIN packages p ON p.id=v.package_id
-      WHERE s.tenant_id=$1 AND s.stopped_at IS NULL ORDER BY s.started_at DESC LIMIT 50`, [ctx.tenantId])).rows;
-    return { online: rows.length, users: rows.map((s) => ({ device: s.device, voucher: s.username, package: s.pkg, mac: s.mac, ip: s.ip,
-      started: U.dateTime(s.started_at), data: U.bytes(Number(s.bytes_in) + Number(s.bytes_out)), expires: s.expires_at ? U.dateTime(s.expires_at) : null })) };
+      WHERE s.tenant_id=$1 AND s.stopped_at IS NULL ORDER BY COALESCE(s.rate_down, 0) DESC, s.started_at DESC LIMIT 100`, [ctx.tenantId])).rows;
+    const sum = (k) => rows.reduce((a, s) => a + (s.fresh ? Number(s[k] || 0) : 0), 0);
+    return { online: rows.length, total_download: U.speed(sum('rate_down')), total_upload: U.speed(sum('rate_up')),
+      note: 'Kasi ni wastani wa dakika iliyopita kutoka kwa router; null = bado inapimwa.',
+      users: rows.map((s) => ({ device: s.device, voucher: s.username, package: s.pkg, mac: s.mac, ip: s.ip,
+        download: s.fresh ? U.speed(s.rate_down) : null, upload: s.fresh ? U.speed(s.rate_up) : null,
+        limit: s.pkg_down || s.pkg_up ? `${s.pkg_down || '-'} down / ${s.pkg_up || '-'} up` : null,
+        started: U.dateTime(s.started_at), data: U.bytes(Number(s.bytes_in) + Number(s.bytes_out)), expires: s.expires_at ? U.dateTime(s.expires_at) : null })) };
   },
 });
 
@@ -492,10 +498,12 @@ tool('admin_overview', {
       (SELECT count(*) FROM tenants WHERE status='suspended')::int suspended, (SELECT count(*) FROM devices)::int devices,
       (SELECT count(*) FROM devices WHERE radius_seen_at > now()-interval '15 minutes')::int devices_live,
       (SELECT count(*) FROM sessions WHERE stopped_at IS NULL)::int online,
+      (SELECT COALESCE(sum(rate_down),0) FROM sessions WHERE stopped_at IS NULL AND rate_at > now() - interval '11 minutes')::bigint rate_down,
+      (SELECT COALESCE(sum(rate_up),0) FROM sessions WHERE stopped_at IS NULL AND rate_at > now() - interval '11 minutes')::bigint rate_up,
       (SELECT COALESCE(sum(amount),0) FROM invoices WHERE status='due')::int invoices_due, (SELECT count(*) FROM invoices WHERE status='due')::int invoices_due_count`);
     return { month: U.monthName(month), tenants: { pending: c.pending, active: c.active, suspended: c.suspended },
       this_month: { sales: s.reduce((a, r) => a + r.sales, 0), myunani_fees: s.reduce((a, r) => a + r.amount, 0) },
-      devices: { total: c.devices, live: c.devices_live }, online_users: c.online, invoices_due: { count: c.invoices_due_count, amount: c.invoices_due } };
+      devices: { total: c.devices, live: c.devices_live }, online_users: c.online, total_download: U.speed(c.rate_down), total_upload: U.speed(c.rate_up), invoices_due: { count: c.invoices_due_count, amount: c.invoices_due } };
   },
 });
 

@@ -24,6 +24,11 @@ aidhinishwe. "suspended" = wateja wake hawawezi kuingia kabisa.
 - Kifurushi: jina, bei (Tsh), muda, kikomo cha data (hiari), kasi (mf. 2M/5M, hiari), vifaa vingapi kwa vocha moja (1-10).
 - Vocha: herufi 6-8 bila 0/O/1/I/L. Muda wa vocha unaanza ikitumika MARA YA KWANZA (si inapotengenezwa).
   Hali: unused -> active (imeanza) -> expired (muda/data imeisha); void = imefutwa (unused tu ndizo zinafutwa).
+- Kasi ya wateja walio hewani (download/upload) inapimwa kutoka RADIUS accounting: mfumo unaomba Interim-Update kila dakika 1,
+  kasi = tofauti ya byte / muda tangu taarifa iliyopita (wastani wa dakika iliyopita, si papo kwa papo). Upload = Acct-Input
+  (kutoka kwa mteja), download = Acct-Output. Router za MikroTik zilizowekwa kabla ya Desemba 2026 zinaripoti kila dakika 5
+  (script ya zamani "radius-interim-update=5m"); kuendesha script mpya ya kifaa kunaifanya dakika 1. Kasi isipoonekana kabisa:
+  router haitumi accounting (radius-accounting=no) au haifiki seva kwenye UDP 1813.
 - Mauzo yanahesabiwa vocha inapoanza kutumika. Vocha za "payment" zinatoka kwa malipo ya simu; "manual" zimetengenezwa na muuzaji.
 - Vocha inakataliwa kama: haipo/imeandikwa vibaya, imefutwa, muda umeisha, data imeisha, inatumika kwenye vifaa vingi kuliko
   kifurushi kinavyoruhusu, au mpangaji si "active".

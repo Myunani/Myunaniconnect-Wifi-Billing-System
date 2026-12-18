@@ -167,6 +167,10 @@ ALTER TABLE tenants ADD COLUMN IF NOT EXISTS email TEXT;
 ALTER TABLE tenants ADD COLUMN IF NOT EXISTS billing_mode TEXT NOT NULL DEFAULT 'percent';
 ALTER TABLE tenants ADD COLUMN IF NOT EXISTS fixed_fee INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE invoices ADD COLUMN IF NOT EXISTS mode TEXT NOT NULL DEFAULT 'percent';
+-- kasi ya sasa ya kila kikao (byte kwa sekunde), kutoka tofauti ya Interim-Update mbili; up = upload ya mteja
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS rate_up BIGINT;
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS rate_down BIGINT;
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS rate_at TIMESTAMPTZ;
 DO $$ BEGIN
   ALTER TABLE tenants ADD CONSTRAINT tenants_billing_mode CHECK (billing_mode IN ('percent','fixed') AND fixed_fee >= 0);
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;

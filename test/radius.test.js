@@ -115,6 +115,31 @@ test('accounting: data inahesabiwa na vocha ya data inaisha', async () => {
   assert.strictEqual(p.code, CODE.ACCESS_REJECT); assert.match(R.str(p, A.REPLY_MESSAGE), /Data/);
 });
 
+test('kasi ya download/upload inahesabiwa kutoka Interim-Update', async () => {
+  const v = await vouchers.create(pool, tenant, pkg);
+  const ok = await auth(dev, v.code, v.code);
+  assert.strictEqual(R.u32(ok, A.ACCT_INTERIM_INTERVAL), 60);
+  const acct = (status, up, down) => {
+    const req = R.request(CODE.ACCOUNTING_REQUEST, crypto.randomInt(256), [[A.ACCT_STATUS_TYPE, status], [A.ACCT_SESSION_ID, 'spd-1'],
+      [A.USER_NAME, v.code], [A.NAS_IDENTIFIER, dev.code], [A.ACCT_INPUT_OCTETS, up], [A.ACCT_OUTPUT_OCTETS, down]], dev.secret);
+    return send(18130, req).then((r) => assert.ok(r));
+  };
+  const row = async () => (await pool.query("SELECT rate_up, rate_down, rate_at FROM sessions WHERE acct_id='spd-1'")).rows[0];
+  await acct(1, 0, 0);
+  assert.strictEqual((await row()).rate_down, null); // bado inapimwa
+  await pool.query("UPDATE sessions SET updated_at=now()-interval '60 seconds' WHERE acct_id='spd-1'");
+  await acct(3, 60 * 25000, 60 * 500000); // dakika 1: 200 kbps up, 4 Mbps down
+  let r = await row();
+  assert.ok(Math.abs(Number(r.rate_up) - 25000) < 300, 'upload ' + r.rate_up);
+  assert.ok(Math.abs(Number(r.rate_down) - 500000) < 6000, 'download ' + r.rate_down);
+  const util = require('../src/util');
+  assert.match(util.speed(r.rate_down), /^4(\.0)? Mbps$/); assert.match(util.speed(r.rate_up), /^200 kbps$/);
+  await acct(3, 60 * 25000, 60 * 500000); // taarifa mbili haraka: kasi haibadiliki
+  assert.strictEqual(Number((await row()).rate_down), Number(r.rate_down));
+  await acct(2, 60 * 25000, 60 * 500000);
+  r = await row(); assert.strictEqual(r.rate_down, null); assert.strictEqual(r.rate_at, null);
+});
+
 test('muda ukiisha: Reject', async () => {
   const v = await vouchers.create(pool, tenant, pkg);
   await auth(dev, v.code, v.code);

@@ -12,7 +12,7 @@ const S = { listening: [], failed: [], accept: 0, reject: 0, unknown: 0, acct: 0
 const stats = () => ({ ...S, enabled: process.env.RADIUS_ENABLED !== 'false' });
 
 function rateAttrs(device, v, secondsLeft) {
-  const out = [R.attr(A.SESSION_TIMEOUT, secondsLeft), R.attr(A.ACCT_INTERIM_INTERVAL, 300)];
+  const out = [R.attr(A.SESSION_TIMEOUT, secondsLeft), R.attr(A.ACCT_INTERIM_INTERVAL, 60)];
   const up = v.rate_up, down = v.rate_down;
   const bps = (s) => { const m = String(s || '').match(/^(\d+(?:\.\d+)?)([kKmM]?)$/); if (!m) return 0; return Math.round(Number(m[1]) * ({ k: 1e3, m: 1e6 }[m[2].toLowerCase()] || 1)); };
   if (up || down) {

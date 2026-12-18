@@ -81,6 +81,12 @@ async function account(device, a) {
   await pool.query(`INSERT INTO sessions (tenant_id, device_id, voucher_id, acct_id, username, mac, ip, bytes_in, bytes_out, stopped_at)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9, CASE WHEN $10 THEN now() END)
     ON CONFLICT (device_id, acct_id) DO UPDATE SET updated_at=now(),
+      -- kasi = tofauti ya byte / sekunde tangu taarifa iliyopita (SET inasoma thamani za zamani za safu)
+      rate_up = CASE WHEN $10 THEN NULL WHEN EXCLUDED.bytes_in >= sessions.bytes_in AND now() - sessions.updated_at >= interval '5 seconds'
+        THEN ((EXCLUDED.bytes_in - sessions.bytes_in) / extract(epoch FROM now() - sessions.updated_at))::bigint ELSE sessions.rate_up END,
+      rate_down = CASE WHEN $10 THEN NULL WHEN EXCLUDED.bytes_out >= sessions.bytes_out AND now() - sessions.updated_at >= interval '5 seconds'
+        THEN ((EXCLUDED.bytes_out - sessions.bytes_out) / extract(epoch FROM now() - sessions.updated_at))::bigint ELSE sessions.rate_down END,
+      rate_at = CASE WHEN $10 THEN NULL WHEN now() - sessions.updated_at >= interval '5 seconds' THEN now() ELSE sessions.rate_at END,
       bytes_in=GREATEST(sessions.bytes_in, EXCLUDED.bytes_in), bytes_out=GREATEST(sessions.bytes_out, EXCLUDED.bytes_out),
       ip=COALESCE(EXCLUDED.ip, sessions.ip), stopped_at=COALESCE(sessions.stopped_at, EXCLUDED.stopped_at)`,
   [device.tenant_id, device.id, v ? v.id : null, String(a.sessionId).slice(0, 100), code || null, normMac(a.mac) || null, a.ip || null,

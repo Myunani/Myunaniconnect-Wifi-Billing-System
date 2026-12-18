@@ -36,14 +36,19 @@ router.get('/', async (req, res, next) => {
     const today = await q(`SELECT COALESCE(sum(price),0)::int s, count(*)::int n FROM vouchers WHERE tenant_id=$1
       AND (activated_at AT TIME ZONE ${TZ})::date = (now() AT TIME ZONE ${TZ})::date`);
     const month = (await invoices.sales(await invoices.thisMonth(), t))[0] || { sales: 0, vouchers: 0, amount: 0 };
-    const online = await q('SELECT count(*)::int n FROM sessions WHERE tenant_id=$1 AND stopped_at IS NULL');
+    // kasi inayoonekana ni ya taarifa ya karibuni tu (Interim kila dakika 1; router za zamani dakika 5)
+    const online = await q(`SELECT count(*)::int n,
+      sum(rate_down) FILTER (WHERE rate_at > now() - interval '11 minutes')::bigint down,
+      sum(rate_up) FILTER (WHERE rate_at > now() - interval '11 minutes')::bigint up
+      FROM sessions WHERE tenant_id=$1 AND stopped_at IS NULL`);
     const counts = await q(`SELECT (SELECT count(*) FROM devices WHERE tenant_id=$1)::int devices,
       (SELECT count(*) FROM devices WHERE tenant_id=$1 AND radius_seen_at > now() - interval '15 minutes')::int live,
       (SELECT count(*) FROM packages WHERE tenant_id=$1 AND active)::int packages,
       (SELECT count(*) FROM vouchers WHERE tenant_id=$1 AND status='unused')::int unused`);
-    const sessions = (await pool.query(`SELECT s.*, d.name device, p.name pkg, v.expires_at FROM sessions s LEFT JOIN devices d ON d.id=s.device_id
+    const sessions = (await pool.query(`SELECT s.*, (s.rate_at > now() - interval '11 minutes') fresh, d.name device, p.name pkg, p.rate_up pkg_up, p.rate_down pkg_down, v.expires_at
+      FROM sessions s LEFT JOIN devices d ON d.id=s.device_id
       LEFT JOIN vouchers v ON v.id=s.voucher_id LEFT JOIN packages p ON p.id=v.package_id
-      WHERE s.tenant_id=$1 AND s.stopped_at IS NULL ORDER BY s.started_at DESC LIMIT 50`, [t])).rows;
+      WHERE s.tenant_id=$1 AND s.stopped_at IS NULL ORDER BY COALESCE(s.rate_down, 0) DESC, s.started_at DESC LIMIT 100`, [t])).rows;
     res.render('app/dashboard', { title: 'Dashibodi', today, month, online, counts, sessions });
   } catch (e) { next(e); }
 });

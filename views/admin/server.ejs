@@ -5,7 +5,7 @@
   <div class="stat"><span>Mfumo</span><b><%= s.app.commit || '—' %></b><small><%= s.app.subject || 'toleo halijulikani' %><% if (s.app.date) { %> · <%= dateOnly(s.app.date) %><% } %></small></div>
   <div class="stat"><span>Database</span><b class="<%= s.db.ok ? 'good' : '' %>"><%= s.db.ok ? 'Iko sawa' : 'Tatizo' %></b><small><%= s.db.ok ? `${s.db.size_mb} MB · ${s.db.ms} ms` : s.db.error %></small></div>
   <div class="stat"><span>RADIUS</span><b class="<%= s.radius.listening.length === 2 ? 'good' : '' %>"><%= !s.radius.enabled ? 'Imezimwa' : s.radius.listening.length === 2 ? 'Inasikiliza' : 'Tatizo' %></b><small>port <%= s.radius.listening.join(', ') || '-' %><% if (s.radius.failed.length) { %> · imeshindwa: <%= s.radius.failed.join(', ') %><% } %></small></div>
-  <div class="stat"><span>Vifaa hewani</span><b><%= s.db.devices_live ?? '-' %> / <%= s.db.devices ?? '-' %></b><small><%= s.db.online ?? 0 %> wateja hewani</small></div>
+  <div class="stat"><span>Vifaa hewani</span><b><%= s.db.devices_live ?? '-' %> / <%= s.db.devices ?? '-' %></b><small><%= s.db.online ?? 0 %> wateja hewani · ↓ <%= speed(s.db.rate_down || 0) %> ↑ <%= speed(s.db.rate_up || 0) %></small></div>
 </div>
 <% if (s.app.latest) { %><div class="flash <%= s.app.update_available ? 'warn' : 'success' %>"><%= s.app.update_available ? `Toleo jipya lipo GitHub: ${s.app.latest} (lililopo: ${s.app.commit}). Bonyeza "Sasisha mfumo".` : 'Mfumo uko kwenye toleo la karibuni.' %></div><% } %>
 <div class="grid g2">

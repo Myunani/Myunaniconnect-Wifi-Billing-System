@@ -26,6 +26,23 @@
     };
     tick();
   }
+  // sehemu inayojisasisha (mf. wateja walio hewani): inasoma ukurasa ule ule na kubadilisha sehemu hiyo tu
+  document.querySelectorAll('[data-refresh]').forEach(function (sec) {
+    var every = Math.max(10, Number(sec.getAttribute('data-refresh')) || 30) * 1000;
+    var tick = function () {
+      if (document.hidden) return setTimeout(tick, every);
+      fetch(location.href, { headers: { Accept: 'text/html' }, credentials: 'same-origin' }).then(function (r) {
+        if (!r.ok || r.redirected) throw 0; return r.text();
+      }).then(function (html) {
+        var doc = new DOMParser().parseFromString(html, 'text/html');
+        var fresh = doc.getElementById(sec.id); if (fresh) sec.innerHTML = fresh.innerHTML;
+        document.querySelectorAll('[data-live]').forEach(function (el) {
+          var n = doc.querySelector('[data-live="' + el.getAttribute('data-live') + '"]'); if (n) el.textContent = n.textContent;
+        });
+      }).catch(function () {}).then(function () { setTimeout(tick, every); });
+    };
+    setTimeout(tick, every);
+  });
   // chaguo linaloonyesha sehemu husika tu (mf. aina ya ada: asilimia au fixed)
   document.querySelectorAll('select[data-switch]').forEach(function (sel) {
     var form = sel.form;

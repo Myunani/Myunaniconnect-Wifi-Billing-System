@@ -83,6 +83,8 @@ async function status({ checkLatest = false } = {}) {
       (SELECT count(*) FROM tenants)::int tenants, (SELECT count(*) FROM devices)::int devices,
       (SELECT count(*) FROM devices WHERE radius_seen_at > now() - interval '15 minutes')::int devices_live,
       (SELECT count(*) FROM sessions WHERE stopped_at IS NULL)::int online,
+      (SELECT COALESCE(sum(rate_down),0) FROM sessions WHERE stopped_at IS NULL AND rate_at > now() - interval '11 minutes')::bigint rate_down,
+      (SELECT COALESCE(sum(rate_up),0) FROM sessions WHERE stopped_at IS NULL AND rate_at > now() - interval '11 minutes')::bigint rate_up,
       (SELECT count(*) FROM payments WHERE status='pending' AND created_at < now() - interval '15 minutes')::int stuck_payments`);
     out.db = { ok: true, ms: Date.now() - t0, size_mb: Math.round(Number(d.size) / 1048576 * 10) / 10, ...d };
     delete out.db.size;

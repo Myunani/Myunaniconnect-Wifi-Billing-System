@@ -44,6 +44,13 @@ function bytes(n) {
   if (n >= 1048576) return (n / 1048576).toFixed(1) + ' MB';
   return Math.round(n / 1024) + ' KB';
 }
+// byte kwa sekunde -> "2.4 Mbps" / "350 kbps" (kasi inapimwa kwa bit)
+function speed(bps) {
+  if (bps == null) return '-';
+  const b = Number(bps) * 8;
+  if (b >= 1e6) return (b / 1e6).toFixed(b >= 1e7 ? 0 : 1) + ' Mbps';
+  return Math.round(b / 1e3) + ' kbps';
+}
 // 0712 345 678 / +255712345678 / 712345678 -> 255712345678 ('' kama si namba ya simu ya TZ)
 function phone255(p) {
   let s = String(p || '').replace(/\D/g, '');
@@ -70,4 +77,4 @@ function email(v) {
 // Ada ya mpangaji kwa maneno: "10%" au "Tsh 20,000 kwa mwezi"
 const feeLabel = (t) => (t.billing_mode === 'fixed' ? `${money(t.fixed_fee)} kwa mwezi` : `${Number(t.commission_pct)}% ya mauzo`);
 
-module.exports = { TZ, monthName, email, feeLabel, randomCode, digits, normCode, normMac, int, money, dateTime, dateOnly, ago, duration, bytes, phone255, nicePhone };
+module.exports = { TZ, monthName, email, feeLabel, randomCode, digits, normCode, normMac, int, money, dateTime, dateOnly, ago, duration, bytes, speed, phone255, nicePhone };
