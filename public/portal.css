@@ -1,25 +1,26 @@
 /* Captive portal ya WiFi Billing: nyepesi (inapakuliwa kabla mteja hajapata intaneti) */
-:root { --o:var(--brand,#E8620F); --o2:color-mix(in srgb, var(--brand,#E8620F) 80%, #000); --d:#2B1206; --cream:#FFF8F2; --peach:#FFE3CF; --line:#F1E4DA; --mut:#8A6A58; }
+body.wf { --o:var(--brand,#E8620F); --o2:color-mix(in srgb, var(--brand,#E8620F) 80%, #000); --d:#2B1206; --cream:#FFF8F2; --peach:#FFE3CF; --line:#F1E4DA; --mut:#8A6A58;
+  --card:#fff; --ink:#2B1206; --field:#fff; --fline:#E2CFC2; --sel:color-mix(in srgb, var(--o) 8%, #fff); --r:18px; --r2:12px; }
 * { box-sizing:border-box; }
-body.wf { margin:0; background:var(--cream); color:var(--d); font:16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+body.wf { margin:0; background:var(--cream); color:var(--ink); font:16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 .wf-main { max-width:440px; margin:0 auto; padding:14px 14px 30px; }
 .wf-head { display:flex; align-items:center; gap:12px; padding:6px 2px 14px; }
 .wf-head img { width:52px; height:auto; }
 .wf-head b { display:block; font-size:19px; } .wf-head small { color:var(--mut); font-weight:600; }
 .wf-lang { margin-left:auto; display:flex; gap:6px; } .wf-lang a { color:var(--mut); font-weight:800; font-size:13px; text-decoration:none; } .wf-lang a.on { color:var(--o); }
-.wf-card { background:#fff; border:1px solid var(--line); border-radius:18px; padding:18px; margin:0 0 14px; box-shadow:0 6px 18px rgba(43,18,6,.06); }
+.wf-card { background:var(--card); border:1px solid var(--line); border-radius:var(--r); padding:18px; margin:0 0 14px; box-shadow:0 6px 18px rgba(43,18,6,.06); }
 .wf-card h1, .wf-card h2 { margin:0 0 12px; font-size:22px; } .wf-card h2 { font-size:19px; }
 .wf-pkgs { display:grid; gap:8px; margin-bottom:12px; }
-.wf-pkg { display:flex; align-items:center; gap:10px; border:2px solid var(--line); border-radius:14px; padding:12px; cursor:pointer; }
+.wf-pkg { display:flex; align-items:center; gap:10px; border:2px solid var(--line); border-radius:var(--r2); padding:12px; cursor:pointer; }
 .wf-pkg input { accent-color:var(--o); width:20px; height:20px; margin:0; flex:none; }
 .wf-pkg-t { flex:1; min-width:0; } .wf-pkg-t b { display:block; } .wf-pkg-t small { color:var(--mut); }
 .wf-price { font-weight:800; color:var(--o2); white-space:nowrap; }
-.wf-pkg:has(input:checked) { border-color:var(--o); background:#FFF4EA; }
+.wf-pkg:has(input:checked) { border-color:var(--o); background:var(--sel); }
 .wf-lbl { display:block; font-weight:700; font-size:14px; margin:10px 0 0; }
-.wf input[type=tel], .wf select, .wf-code { display:block; width:100%; margin-top:6px; padding:13px 12px; border:1.5px solid #E2CFC2; border-radius:12px; font:inherit; background:#fff; color:inherit; }
+.wf input[type=tel], .wf select, .wf-code { display:block; width:100%; margin-top:6px; padding:13px 12px; border:1.5px solid var(--fline); border-radius:var(--r2); font:inherit; background:var(--field); color:inherit; }
 .wf-code { text-transform:uppercase; letter-spacing:3px; font-weight:800; text-align:center; font-size:20px; margin:0 0 10px; }
 .wf input:focus, .wf select:focus { outline:3px solid var(--peach); border-color:var(--o); }
-.wf-btn { display:block; width:100%; margin-top:14px; padding:14px; border:0; border-radius:12px; background:var(--o); color:#fff; font:800 17px/1.2 inherit; text-align:center; text-decoration:none; cursor:pointer; }
+.wf-btn { display:block; width:100%; margin-top:14px; padding:14px; border:0; border-radius:var(--r2); background:var(--o); color:#fff; font-family:inherit; font-weight:800; font-size:17px; line-height:1.2; text-align:center; text-decoration:none; cursor:pointer; }
 .wf-btn:hover { background:var(--o2); } .wf-btn:disabled { opacity:.6; cursor:wait; }
 .wf-dark { background:var(--d); margin-top:0; } .wf-dark:hover { background:#4A2412; }
 .wf-msg { margin:12px 0 0; font-weight:700; min-height:1px; } .wf-msg.bad { color:#9F2A12; } .wf-msg.good { color:#256B2A; }
@@ -37,13 +38,40 @@ body.wf { margin:0; background:var(--cream); color:var(--d); font:16px/1.45 syst
 /* "Una shida?": ujumbe kwa mmiliki */
 .wf-help summary { cursor:pointer; list-style:none; display:flex; flex-direction:column; gap:2px; padding-right:28px; position:relative; }
 .wf-help summary::-webkit-details-marker { display:none; }
-.wf-help summary::after { content:'+'; position:absolute; right:2px; top:2px; font:800 22px/1 inherit; color:var(--o); }
+.wf-help summary::after { content:'+'; position:absolute; right:2px; top:2px; font-weight:800; font-size:22px; line-height:1; color:var(--o); }
 .wf-help[open] summary::after { content:'−'; }
 .wf-help summary b { font-size:19px; } .wf-help summary small { color:var(--mut); }
 .wf-help[open] summary { margin-bottom:6px; }
-.wf-help textarea, .wf-help .wf-code-sm { display:block; width:100%; box-sizing:border-box; margin-top:6px; padding:13px 12px; border:1.5px solid #E2CFC2; border-radius:12px; font:inherit; background:#fff; color:inherit; resize:vertical; }
+.wf-help textarea, .wf-help .wf-code-sm { display:block; width:100%; box-sizing:border-box; margin-top:6px; padding:13px 12px; border:1.5px solid var(--fline); border-radius:var(--r2); font:inherit; background:var(--field); color:inherit; resize:vertical; }
 .wf-help textarea:focus, .wf-help .wf-code-sm:focus { outline:3px solid var(--peach); border-color:var(--o); }
 .wf-help .wf-btn { margin-top:14px; }
 .wf-help .wf-code-sm { text-transform:uppercase; letter-spacing:2px; font-family:ui-monospace, monospace; }
 .wf-hp { position:absolute; left:-9999px; width:1px; height:1px; overflow:hidden; }
 .wf-ok { color:#256B2A; font-weight:700; margin:0; }
+
+/* ===== Muonekano unaochaguliwa na mmiliki ===== */
+body.wf.sh-square { --r:6px; --r2:4px; }
+body.wf.th-dark { --cream:#14100E; --card:#1F1916; --ink:#F7EEE8; --d:#F7EEE8; --line:#3A2F29; --mut:#B9A496; --field:#14100E; --fline:#4A3D35;
+  --peach:color-mix(in srgb, var(--o) 35%, transparent); --sel:color-mix(in srgb, var(--o) 16%, #1F1916); color-scheme:dark; }
+.th-dark .wf-card { box-shadow:none; }
+.th-dark .wf-dark { background:#F7EEE8; color:#14100E; } .th-dark .wf-dark:hover { background:#fff; }
+.th-dark .wf-err, .th-dark .wf-off { background:#3B1A14; color:#FFC9BC; }
+.th-dark .wf-voucher { background:#14100E; }
+.th-dark .wf-price { color:color-mix(in srgb, var(--o) 70%, #fff); }
+.wf-head { flex-wrap:wrap; }
+.wf-head-t { flex:1; min-width:0; }
+.wf-logo { width:52px; height:52px; object-fit:contain; border-radius:12px; background:#fff; flex:none; }
+.wf-badge[hidden], .wf-logo[hidden], [hidden] { display:none !important; }
+.wf-welcome { flex-basis:100%; margin:4px 0 0; color:var(--mut); font-weight:600; }
+/* kichwa cha bendera: rangi ya biashara juu ya ukurasa */
+.hd-banner .wf-main { padding-top:0; }
+.hd-banner .wf-head { margin:0 -14px 14px; padding:22px 18px 20px; color:#fff; border-radius:0 0 calc(var(--r) + 6px) calc(var(--r) + 6px);
+  background:linear-gradient(135deg, var(--o), var(--o2)); }
+.hd-banner .wf-head small, .hd-banner .wf-welcome { color:rgba(255,255,255,.88); }
+.hd-banner .wf-badge { background:rgba(255,255,255,.2); box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.45); }
+.hd-banner .wf-title { font-size:21px; }
+@media (min-width:480px) { .hd-banner .wf-head { margin:0 0 14px; border-radius:0 0 calc(var(--r) + 6px) calc(var(--r) + 6px); } }
+.wf-notice { display:flex; gap:8px; align-items:flex-start; margin:0 0 14px; padding:12px 14px; border-radius:var(--r2); font-weight:700;
+  background:color-mix(in srgb, var(--o) 12%, var(--card)); border:1px solid color-mix(in srgb, var(--o) 35%, transparent); }
+.wf-foot-note { text-align:center; margin:0 0 6px; font-weight:600; color:var(--mut); }
+.is-preview { min-height:100vh; }

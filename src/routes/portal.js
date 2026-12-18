@@ -4,12 +4,14 @@
 //  /cb/<tenant>/<prov>    webhook za malipo za mpangaji
 const express = require('express');
 const dns = require('dns').promises;
-const { rateLimit } = require('express-rate-limit');
+const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 const { pool } = require('../db');
 const vendorsMod = require('../vendors');
 const vouchers = require('../vouchers');
 const pay = require('../pay');
+const devices = require('../devices');
 const secret = require('../secret');
+const portalcfg = require('../portalcfg');
 const { duration, phone255, normCode, normMac } = require('../util');
 
 const router = express.Router();
@@ -34,11 +36,19 @@ function render(res, view, data, formOrigin) {
 async function loadDevice(code) {
   if (!/^MC-[A-Z0-9]{6}$/i.test(String(code || ''))) return null;
   const { rows: [d] } = await pool.query(`SELECT d.*, t.name tenant_name, t.status tenant_status, t.support_phone, t.portal_title, t.portal_color,
-      t.pay_provider, t.pay_config, t.callback_key FROM devices d JOIN tenants t ON t.id=d.tenant_id WHERE d.code=$1`, [String(code).toUpperCase()]);
+      t.pay_provider, t.pay_config, t.callback_key, t.portal, t.portal_logo_at FROM devices d JOIN tenants t ON t.id=d.tenant_id WHERE d.code=$1`, [String(code).toUpperCase()]);
   if (!d) return null;
   d.tenant = { id: d.tenant_id, name: d.tenant_name, status: d.tenant_status, support_phone: d.support_phone, pay_provider: d.pay_provider,
     pay_config: d.pay_config, callback_key: d.callback_key };
   return d;
+}
+
+// Omada: apMac/ssidName; Ruijie/Reyee: ap_mac/apmac/ssid (majina yanatofautiana kwa toleo)
+function apFromQuery(q) {
+  const get = (...ks) => { for (const k of Object.keys(q)) if (ks.includes(k.toLowerCase())) return String(q[k]).slice(0, 80); return null; };
+  const ap = devices.parseCalled(get('apmac', 'ap_mac', 'apmacaddr', 'ap'));
+  if (ap) { ap.ssid = get('ssidname', 'ssid', 'ssid_name') || ap.ssid; ap.name = get('apname', 'ap_name'); }
+  return ap;
 }
 
 const seenPortal = new Map();
@@ -58,17 +68,39 @@ async function packagesOf(tenantId) {
   return (await pool.query('SELECT id, name, price, minutes, data_mb, devices_max FROM packages WHERE tenant_id=$1 AND active ORDER BY sort, price, id', [tenantId])).rows;
 }
 
+// Data ya ukurasa wa portal: inatumika na portal halisi na onyesho la moja kwa moja la mmiliki (cfg = mipangilio isiyohifadhiwa bado)
+async function viewModel(d, extra, cfg) {
+  const p = pay.active(d.tenant);
+  const ui = cfg ? cfg.ui : portalcfg.normalize(d.portal);
+  const color = (cfg && cfg.color) || portalcfg.color(d.portal_color) || '#E8620F';
+  const title = (cfg ? cfg.title : d.portal_title) || d.tenant_name;
+  return { d, packages: await packagesOf(d.tenant_id), duration, canPay: !!p, mock: p === pay.providers.mock,
+    off: d.tenant.status !== 'active', title, color, ui, preview: false,
+    logo: d.portal_logo_at ? `/p/${d.code}/logo?v=${new Date(d.portal_logo_at).getTime().toString(36)}` : null,
+    ctx: '', help: { sent: false, err: '', voucher: '' }, error: '', ...extra };
+}
+
+// Nembo ya mpangaji (picha iliyokaguliwa wakati wa kupakiwa); nosniff inatoka kwa helmet
+router.get('/p/:code/logo', limit(2000), async (req, res, next) => {
+  try {
+    if (!/^MC-[A-Z0-9]{6}$/i.test(req.params.code)) return res.status(404).end();
+    const { rows: [t] } = await pool.query('SELECT t.portal_logo, t.portal_logo_type FROM devices d JOIN tenants t ON t.id=d.tenant_id WHERE d.code=$1', [req.params.code.toUpperCase()]);
+    if (!t || !t.portal_logo || !portalcfg.sniff(t.portal_logo)) return res.status(404).end();
+    res.set({ 'Content-Type': portalcfg.sniff(t.portal_logo), 'Cache-Control': req.query.v ? 'public, max-age=31536000, immutable' : 'no-cache',
+      'Content-Security-Policy': "default-src 'none'", 'Cross-Origin-Resource-Policy': 'same-origin' }).send(t.portal_logo);
+  } catch (e) { next(e); }
+});
+
 router.get('/p/:code', limit(600), async (req, res, next) => {
   try {
     const d = await loadDevice(req.params.code);
     if (!d) return res.status(404).render('error', { title: 'Haipatikani', message: 'WiFi hii haijasajiliwa.' });
     markPortal(d, req.query);
+    devices.markAp(d, apFromQuery(req.query));
     const v = vendors[d.vendor];
     const ctx = v.ctx(req.query);
-    const p = pay.active(d.tenant);
     const help = { sent: req.query.sent === '1', err: String(req.query.herr || '').slice(0, 120), voucher: normCode(req.query.mcv || '') || '' };
-    render(res, 'portal/index', { d, ctx: enc(ctx), packages: await packagesOf(d.tenant_id), duration, canPay: !!p, mock: p === pay.providers.mock, help,
-      off: d.tenant.status !== 'active', error: niceError(req.query.err || v.error(ctx)), title: d.portal_title || d.tenant_name, color: /^#[0-9a-f]{6}$/i.test(d.portal_color || '') ? d.portal_color : '#E8620F' });
+    render(res, 'portal/index', await viewModel(d, { ctx: enc(ctx), help, error: niceError(req.query.err || v.error(ctx)) }));
   } catch (e) { next(e); }
 });
 
@@ -105,22 +137,22 @@ router.post('/p/:code/go', limit(200), async (req, res, next) => {
     const back = (msg) => res.redirect(303, `/p/${d.code}?${new URLSearchParams({ ...ctx, err: msg, error: '', mcv: code.slice(0, 20) })}`);
     if (d.tenant.status !== 'active') return back('Huduma imesimamishwa. Wasiliana na mmiliki wa WiFi.');
     const vo = await vouchers.find(d.tenant_id, code);
-    const why = vouchers.problem(vo, v.mac(ctx));
+    const why = vouchers.problem(vo, v.mac(ctx), d);
     if (why) return back(why);
     const out = v.login(d, ctx, vo.code);
     if (!out) {
       // hatujui login ya kifaa (mf. mteja amefungua portal moja kwa moja): mwonyeshe vocha aiweke kwenye ukurasa wa WiFi
-      return render(res, 'portal/handoff', { d, code: vo.code, form: null, redirect: null, manual: true, voucher: vo, duration });
+      return render(res, 'portal/handoff', { d, code: vo.code, form: null, redirect: null, manual: true, voucher: vo, duration, portalUi: portalcfg.normalize });
     }
     const origin = out.form ? new URL(out.form.action).origin : null;
-    render(res, 'portal/handoff', { d, code: vo.code, form: out.form || null, redirect: out.redirect || null, manual: false, voucher: vo, duration }, origin);
+    render(res, 'portal/handoff', { d, code: vo.code, form: out.form || null, redirect: out.redirect || null, manual: false, voucher: vo, duration, portalUi: portalcfg.normalize }, origin);
   } catch (e) { next(e); }
 });
 
 // Mteja ana shida ya kuunganisha: anatuma ujumbe kwa mmiliki (namba yake ya simu ni lazima ili apigiwe).
 // Mfumo unaambatanisha uchunguzi: hali ya vocha aliyoiweka na malipo yake ya karibuni.
 const msgLimit = rateLimit({ windowMs: 60 * 60e3, limit: 6, standardHeaders: true, legacyHeaders: false,
-  keyGenerator: (req) => `${req.ip}|${String(req.params.code || '').toUpperCase()}`,
+  keyGenerator: (req) => `${ipKeyGenerator(req.ip)}|${String(req.params.code || '').toUpperCase()}`,
   handler: (req, res) => res.status(429).send('Umetuma ujumbe mingi. Subiri kidogo, mmiliki ataujibu uliotuma.') });
 router.post('/p/:code/msg', limit(200), msgLimit, async (req, res, next) => {
   try {
@@ -182,6 +214,13 @@ router.get('/setup/:token.rsc', limit(60), async (req, res, next) => {
       .send(vendorsMod.mikrotikScript(d, { base: b, host: new URL(b).hostname, radiusIp: await radiusIp(req) }));
   } catch (e) { next(e); }
 });
+router.get('/setup/:token/ttl.rsc', limit(60), async (req, res, next) => {
+  try {
+    const d = await deviceByToken(req.params.token);
+    if (!d) return res.status(404).type('text').send('# haipo');
+    res.type('text/plain').set('Cache-Control', 'no-store').send(vendorsMod.tetherScript(d, req.query.lan));
+  } catch (e) { next(e); }
+});
 router.get('/setup/:token/login.html', limit(120), async (req, res, next) => {
   try {
     const d = await deviceByToken(req.params.token);
@@ -218,3 +257,6 @@ router.post('/cb/:tenant/:provider', async (req, res) => {
 });
 
 module.exports = router;
+module.exports.viewModel = viewModel;
+module.exports.loadDevice = loadDevice;
+module.exports.PORTAL_CSP = PORTAL_CSP;

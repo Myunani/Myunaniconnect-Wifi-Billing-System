@@ -9,6 +9,9 @@ const vouchers = require('../vouchers');
 const pay = require('../pay');
 const secret = require('../secret');
 const invoices = require('../invoices');
+const analytics = require('../analytics');
+const charts = require('../charts');
+const portalcfg = require('../portalcfg');
 const { int, phone255, nicePhone, randomCode, email: toEmail } = require('../util');
 
 const router = express.Router();
@@ -20,7 +23,7 @@ const TZ = "'Africa/Dar_es_Salaam'";
 
 router.use(async (req, res, next) => {
   try {
-    const { rows: [t] } = await pool.query('SELECT * FROM tenants WHERE id=$1', [T(req)]);
+    const { rows: [t] } = await pool.query('SELECT t.*, NULL::bytea portal_logo FROM tenants t WHERE id=$1', [T(req)]);
     if (!t) return req.session.destroy(() => res.redirect('/login'));
     res.locals.tenant = t;
     res.locals.isOwner = req.session.user.role === 'owner';
@@ -46,19 +49,25 @@ router.get('/', async (req, res, next) => {
       (SELECT count(*) FROM devices WHERE tenant_id=$1 AND radius_seen_at > now() - interval '15 minutes')::int live,
       (SELECT count(*) FROM packages WHERE tenant_id=$1 AND active)::int packages,
       (SELECT count(*) FROM vouchers WHERE tenant_id=$1 AND status='unused')::int unused`);
-    const sessions = (await pool.query(`SELECT s.*, (s.rate_at > now() - interval '11 minutes') fresh, d.name device, p.name pkg, p.rate_up pkg_up, p.rate_down pkg_down, v.expires_at
-      FROM sessions s LEFT JOIN devices d ON d.id=s.device_id
+    const sessions = (await pool.query(`SELECT s.*, (s.rate_at > now() - interval '11 minutes') fresh, d.name device, p.name pkg, p.rate_up pkg_up, p.rate_down pkg_down, v.expires_at, ap.name ap_name
+      FROM sessions s LEFT JOIN devices d ON d.id=s.device_id LEFT JOIN access_points ap ON ap.device_id=s.device_id AND ap.mac=s.ap_mac
       LEFT JOIN vouchers v ON v.id=s.voucher_id LEFT JOIN packages p ON p.id=v.package_id
       WHERE s.tenant_id=$1 AND s.stopped_at IS NULL ORDER BY COALESCE(s.rate_down, 0) DESC, s.started_at DESC LIMIT 100`, [t])).rows;
-    res.render('app/dashboard', { title: 'Dashibodi', today, month, online, counts, sessions });
+    const a = await analytics.overview(t);
+    res.render('app/dashboard', { title: 'Dashibodi', today, month, online, counts, sessions, a, charts, change: analytics.change });
   } catch (e) { next(e); }
 });
 
 // ---------- Vifaa
 router.get('/devices', owner, async (req, res, next) => {
   try {
-    const rows = (await pool.query('SELECT * FROM devices WHERE tenant_id=$1 ORDER BY id', [T(req)])).rows;
-    res.render('app/devices', { title: 'Vifaa', rows });
+    const rows = (await pool.query(`SELECT d.*, g.name group_name,
+        (SELECT count(*) FROM access_points a WHERE a.device_id=d.id)::int aps,
+        (SELECT count(*) FROM access_points a WHERE a.device_id=d.id AND a.last_seen > now() - interval '15 minutes')::int aps_live,
+        (SELECT count(*) FROM sessions s WHERE s.device_id=d.id AND s.stopped_at IS NULL)::int online
+      FROM devices d LEFT JOIN roaming_groups g ON g.id=d.group_id WHERE d.tenant_id=$1 ORDER BY g.name NULLS LAST, d.id`, [T(req)])).rows;
+    const groups = (await pool.query('SELECT * FROM roaming_groups WHERE tenant_id=$1 ORDER BY name', [T(req)])).rows;
+    res.render('app/devices', { title: 'Vifaa', rows, groups });
   } catch (e) { next(e); }
 });
 router.get('/devices/new', owner, (req, res) => res.render('app/device-new', { title: 'Ongeza kifaa', vendor: req.query.vendor || '' }));
@@ -82,8 +91,14 @@ router.get('/devices/:id', owner, async (req, res, next) => {
     const d = await devices.get(T(req), int(req.params.id));
     if (!d) return res.redirect('/app/devices');
     const b = base(req);
-    res.render('app/device', { title: d.name, d, base: b, host: new URL(b).hostname, radiusIp: await radiusIp(req),
-      command: `/tool fetch url="${b}/setup/${d.setup_token}.rsc" dst-path=myunani.rsc; :delay 2s; /import myunani.rsc` });
+    const aps = (await pool.query(`SELECT a.*, (a.last_seen > now() - interval '15 minutes') live,
+        (SELECT count(*) FROM sessions s WHERE s.device_id=a.device_id AND s.ap_mac=a.mac AND s.stopped_at IS NULL)::int online
+      FROM access_points a WHERE a.device_id=$1 ORDER BY live DESC, a.last_seen DESC LIMIT 500`, [d.id])).rows;
+    const groups = (await pool.query('SELECT * FROM roaming_groups WHERE tenant_id=$1 ORDER BY name', [T(req)])).rows;
+    const lan = /^[A-Za-z0-9_.-]{1,40}$/.test((d.options || {}).tetherLan || '') ? d.options.tetherLan : 'bridge';
+    res.render('app/device', { title: d.name, d, aps, groups, base: b, host: new URL(b).hostname, radiusIp: await radiusIp(req),
+      command: `/tool fetch url="${b}/setup/${d.setup_token}.rsc" dst-path=myunani.rsc; :delay 2s; /import myunani.rsc`,
+      ttlCommand: `/tool fetch url="${b}/setup/${d.setup_token}/ttl.rsc?lan=${lan}" dst-path=myunani-ttl.rsc; :delay 2s; /import myunani-ttl.rsc`, lan });
   } catch (e) { next(e); }
 });
 router.get('/devices/:id/status', owner, async (req, res, next) => {
@@ -100,11 +115,53 @@ router.post('/devices/:id', owner, async (req, res, next) => {
   try {
     const name = String(req.body.name || '').trim().slice(0, 60);
     if (name.length < 2) { flash(req, 'error', 'Kipe kifaa jina.'); return res.redirect(`/app/devices/${int(req.params.id)}`); }
-    await pool.query('UPDATE devices SET name=$3, location=$4 WHERE id=$1 AND tenant_id=$2', [int(req.params.id), T(req), name, String(req.body.location || '').trim().slice(0, 80) || null]);
-    flash(req, 'success', 'Imehifadhiwa.');
+    const gid = int(req.body.group_id) || null;
+    if (gid && !(await pool.query('SELECT 1 FROM roaming_groups WHERE id=$1 AND tenant_id=$2', [gid, T(req)])).rowCount) { flash(req, 'error', 'Eneo hilo halipo.'); return res.redirect(`/app/devices/${int(req.params.id)}`); }
+    const lan = String(req.body.tether_lan || 'bridge').trim();
+    const opts = { noTether: req.body.no_tether === 'on', tetherLan: /^[A-Za-z0-9_.-]{1,40}$/.test(lan) ? lan : 'bridge' };
+    const { rows: [old] } = await pool.query('SELECT vendor, options FROM devices WHERE id=$1 AND tenant_id=$2', [int(req.params.id), T(req)]);
+    if (!old) return res.redirect('/app/devices');
+    await pool.query('UPDATE devices SET name=$3, location=$4, group_id=$5, options = options || $6::jsonb WHERE id=$1 AND tenant_id=$2',
+      [int(req.params.id), T(req), name, String(req.body.location || '').trim().slice(0, 80) || null, gid, JSON.stringify(opts)]);
+    await devices.reload();
+    const changed = old.vendor === 'mikrotik' && !!(old.options || {}).noTether !== opts.noTether;
+    flash(req, 'success', changed ? 'Imehifadhiwa. Bandika tena mstari wa MikroTik (hatua ya 2) ili mabadiliko ya kuzuia kushare yafanye kazi kwenye router.' : 'Imehifadhiwa.');
     res.redirect(`/app/devices/${int(req.params.id)}`);
   } catch (e) { next(e); }
 });
+// AP: jina rahisi (mf. "Stendi - Kaskazini")
+router.post('/devices/:id/aps/:ap', owner, async (req, res, next) => {
+  try {
+    await pool.query('UPDATE access_points SET name=$4 WHERE id=$1 AND device_id=$2 AND tenant_id=$3',
+      [int(req.params.ap), int(req.params.id), T(req), String(req.body.name || '').trim().slice(0, 60) || null]);
+    res.redirect(`/app/devices/${int(req.params.id)}#aps`);
+  } catch (e) { next(e); }
+});
+router.post('/devices/:id/aps/:ap/delete', owner, async (req, res, next) => {
+  try {
+    await pool.query('DELETE FROM access_points WHERE id=$1 AND device_id=$2 AND tenant_id=$3', [int(req.params.ap), int(req.params.id), T(req)]);
+    res.redirect(`/app/devices/${int(req.params.id)}#aps`);
+  } catch (e) { next(e); }
+});
+// ---------- Maeneo (roaming groups)
+router.post('/groups', owner, async (req, res, next) => {
+  try {
+    const name = String(req.body.name || '').trim().slice(0, 40);
+    if (name.length < 2) { flash(req, 'error', 'Lipe eneo jina (mf. Kivungu).'); return res.redirect('/app/devices#maeneo'); }
+    await pool.query('INSERT INTO roaming_groups (tenant_id, name) VALUES ($1,$2) ON CONFLICT DO NOTHING', [T(req), name]);
+    flash(req, 'success', `Eneo "${name}" limeongezwa. Sasa chagua eneo kwenye kila kifaa.`);
+    res.redirect('/app/devices#maeneo');
+  } catch (e) { next(e); }
+});
+router.post('/groups/:id/delete', owner, async (req, res, next) => {
+  try {
+    const r = await pool.query('DELETE FROM roaming_groups WHERE id=$1 AND tenant_id=$2 RETURNING name', [int(req.params.id), T(req)]);
+    await devices.reload();
+    if (r.rowCount) flash(req, 'success', `Eneo "${r.rows[0].name}" limeondolewa. Vifaa na vifurushi vyake sasa ni vya maeneo yote.`);
+    res.redirect('/app/devices#maeneo');
+  } catch (e) { next(e); }
+});
+
 router.post('/devices/:id/delete', owner, async (req, res, next) => {
   try {
     const r = await pool.query('DELETE FROM devices WHERE id=$1 AND tenant_id=$2 RETURNING name', [int(req.params.id), T(req)]);
@@ -117,27 +174,47 @@ router.post('/devices/:id/delete', owner, async (req, res, next) => {
 // ---------- Vifurushi
 router.get('/packages', owner, async (req, res, next) => {
   try {
-    const rows = (await pool.query('SELECT * FROM packages WHERE tenant_id=$1 ORDER BY active DESC, sort, price, id', [T(req)])).rows;
-    res.render('app/packages', { title: 'Vifurushi', rows });
+    const rows = (await pool.query(`SELECT p.*, g.name group_name,
+        (SELECT count(*) FROM vouchers v WHERE v.package_id=p.id AND v.activated_at >= date_trunc('month', now()))::int sold_month,
+        (SELECT count(*) FROM vouchers v WHERE v.package_id=p.id AND v.status='unused')::int unused
+      FROM packages p LEFT JOIN roaming_groups g ON g.id=p.group_id WHERE p.tenant_id=$1 ORDER BY p.active DESC, p.sort, p.price, p.id`, [T(req)])).rows;
+    const groups = (await pool.query('SELECT * FROM roaming_groups WHERE tenant_id=$1 ORDER BY name', [T(req)])).rows;
+    res.render('app/packages', { title: 'Vifurushi', rows, groups });
   } catch (e) { next(e); }
 });
 const UNITS = { min: 1, hour: 60, day: 1440, week: 10080, month: 43200 };
+// fomu ya kifurushi (kuongeza na kuhariri): inarudisha { v } au { err }
+async function packageForm(req) {
+  const b = req.body;
+  const name = String(b.name || '').trim().slice(0, 50), price = int(b.price), minutes = int(b.amount) * (UNITS[b.unit] || 0);
+  const dataMb = b.data_gb ? Math.round(Number(b.data_gb) * 1024) : null;
+  const rate = (s) => { s = String(s || '').trim().toUpperCase(); return /^\d+(\.\d+)?[KM]?$/.test(s) ? s : null; };
+  const devicesMax = Math.min(10, Math.max(1, int(b.devices_max, 1)));
+  const gid = int(b.group_id) || null;
+  if (name.length < 2) return { err: 'Andika jina la kifurushi (mf. Saa 24).' };
+  if (price < 50 || price > 10e6) return { err: 'Weka bei sahihi.' };
+  if (minutes < 1 || minutes > 366 * 1440) return { err: 'Weka muda sahihi.' };
+  if (dataMb !== null && !(dataMb > 0)) return { err: 'Kikomo cha data si sahihi.' };
+  if (gid && !(await pool.query('SELECT 1 FROM roaming_groups WHERE id=$1 AND tenant_id=$2', [gid, T(req)])).rowCount) return { err: 'Eneo hilo halipo.' };
+  return { v: [name, price, minutes, dataMb, rate(b.rate_up), rate(b.rate_down), devicesMax, gid] };
+}
+router.post('/packages/:id/edit', owner, async (req, res, next) => {
+  try {
+    const f = await packageForm(req);
+    if (f.err) { flash(req, 'error', f.err); return res.redirect('/app/packages'); }
+    const r = await pool.query(`UPDATE packages SET name=$3, price=$4, minutes=$5, data_mb=$6, rate_up=$7, rate_down=$8, devices_max=$9, group_id=$10
+      WHERE id=$1 AND tenant_id=$2`, [int(req.params.id), T(req), ...f.v]);
+    flash(req, r.rowCount ? 'success' : 'error', r.rowCount ? `"${f.v[0]}" kimesasishwa. Bei mpya inatumika kwa vocha mpya; vocha zilizopo zinabaki na bei yake.` : 'Kifurushi hakipo.');
+    res.redirect('/app/packages');
+  } catch (e) { next(e); }
+});
 router.post('/packages', owner, async (req, res, next) => {
   try {
-    const b = req.body;
-    const name = String(b.name || '').trim().slice(0, 50), price = int(b.price), minutes = int(b.amount) * (UNITS[b.unit] || 0);
-    const dataMb = b.data_gb ? Math.round(Number(b.data_gb) * 1024) : null;
-    const rate = (s) => { s = String(s || '').trim().toUpperCase(); return /^\d+(\.\d+)?[KM]?$/.test(s) ? s : null; };
-    const devicesMax = Math.min(10, Math.max(1, int(b.devices_max, 1)));
-    let err = null;
-    if (name.length < 2) err = 'Andika jina la kifurushi (mf. Saa 24).';
-    else if (price < 50 || price > 10e6) err = 'Weka bei sahihi.';
-    else if (minutes < 1 || minutes > 366 * 1440) err = 'Weka muda sahihi.';
-    else if (dataMb !== null && !(dataMb > 0)) err = 'Kikomo cha data si sahihi.';
-    if (err) { flash(req, 'error', err); return res.redirect('/app/packages'); }
-    await pool.query(`INSERT INTO packages (tenant_id, name, price, minutes, data_mb, rate_up, rate_down, devices_max) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
-      [T(req), name, price, minutes, dataMb, rate(b.rate_up), rate(b.rate_down), devicesMax]);
-    flash(req, 'success', `Kifurushi "${name}" kimeongezwa.`);
+    const f = await packageForm(req);
+    if (f.err) { flash(req, 'error', f.err); return res.redirect('/app/packages'); }
+    await pool.query(`INSERT INTO packages (tenant_id, name, price, minutes, data_mb, rate_up, rate_down, devices_max, group_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+      [T(req), ...f.v]);
+    flash(req, 'success', `Kifurushi "${f.v[0]}" kimeongezwa.`);
     res.redirect('/app/packages');
   } catch (e) { next(e); }
 });
@@ -191,6 +268,14 @@ router.post('/vouchers/:id/void', owner, async (req, res, next) => {
 });
 
 // ---------- Malipo
+// ---------- Takwimu: mapato na wateja (siku 30, kwa kifurushi, kwa kifaa)
+router.get('/reports', owner, async (req, res, next) => {
+  try {
+    const a = await analytics.overview(T(req));
+    res.render('app/reports', { title: 'Takwimu', a, charts, change: analytics.change });
+  } catch (e) { next(e); }
+});
+
 // ---------- Ujumbe wa wateja kutoka kwenye portal (mmiliki na wauzaji wote wanaona, ili yeyote amsaidie mteja)
 router.get('/messages', async (req, res, next) => {
   try {
@@ -262,6 +347,49 @@ router.post('/staff/:id/toggle', owner, async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+// ---------- Ukurasa wa WiFi (captive portal): muonekano unaobadilishwa na mmiliki, na onyesho la moja kwa moja
+const portalForm = (b) => ({ ui: portalcfg.normalize(b, true), color: portalcfg.color(b.portal_color), title: portalcfg.txt(b.portal_title, 60) || null });
+router.get('/portal', owner, async (req, res, next) => {
+  try {
+    const t = res.locals.tenant;
+    const { rows: devs } = await pool.query('SELECT code, name FROM devices WHERE tenant_id=$1 ORDER BY id', [t.id]);
+    res.render('app/portal', { title: 'Ukurasa wa WiFi', ui: portalcfg.normalize(t.portal), devs, MAX_LOGO: portalcfg.MAX_LOGO,
+      logo: t.portal_logo_at && devs[0] ? `/p/${devs[0].code}/logo?v=${new Date(t.portal_logo_at).getTime().toString(36)}` : null });
+  } catch (e) { next(e); }
+});
+router.post('/portal', owner, async (req, res, next) => {
+  try {
+    const t = res.locals.tenant, b = req.body;
+    const f = portalForm(b);
+    let logo = null;
+    if (b.logo_data) {
+      try { logo = portalcfg.logoFromDataUrl(b.logo_data); } catch (e) { flash(req, 'error', e.message); return res.redirect('/app/portal'); }
+    }
+    await pool.query('UPDATE tenants SET portal=$2, portal_title=$3, portal_color=$4 WHERE id=$1', [t.id, f.ui, f.title, f.color]);
+    if (logo) await pool.query('UPDATE tenants SET portal_logo=$2, portal_logo_type=$3, portal_logo_at=now() WHERE id=$1', [t.id, logo.buf, logo.type]);
+    else if (b.logo_remove === '1') await pool.query('UPDATE tenants SET portal_logo=NULL, portal_logo_type=NULL, portal_logo_at=NULL WHERE id=$1', [t.id]);
+    flash(req, 'success', 'Ukurasa wa WiFi umehifadhiwa. Wateja wanauona sasa hivi.');
+    res.redirect('/app/portal');
+  } catch (e) { next(e); }
+});
+// Onyesho: ukurasa halisi wa portal kwa mipangilio iliyo kwenye fomu (bado haijahifadhiwa), ndani ya iframe ya ukurasa huu tu
+router.get('/portal/preview', owner, async (req, res, next) => {
+  try {
+    const t = res.locals.tenant;
+    const portal = require('./portal');
+    const { rows: [dv] } = await pool.query('SELECT code FROM devices WHERE tenant_id=$1 AND ($2::text IS NULL OR code=$2) ORDER BY id LIMIT 1', [t.id, req.query.device || null]);
+    let d = dv && await portal.loadDevice(dv.code);
+    if (!d) d = { id: 0, code: 'MC-DEMO00', name: 'Kifaa chako', location: null, tenant_id: t.id, tenant_name: t.name, support_phone: t.support_phone,
+      portal_title: t.portal_title, portal_color: t.portal_color, portal: t.portal, portal_logo_at: null, tenant: { status: t.status, pay_provider: t.pay_provider, pay_config: t.pay_config } };
+    const cfg = req.query.live === '1' ? portalForm(req.query) : null;
+    const vm = await portal.viewModel(d, { preview: true }, cfg);
+    if (!dv && t.portal_logo_at) vm.logo = null;
+    if (req.query.nologo === '1') vm.logo = null;
+    res.set({ 'Content-Security-Policy': portal.PORTAL_CSP().replace("frame-ancestors 'none'", "frame-ancestors 'self'"), 'X-Frame-Options': 'SAMEORIGIN' })
+      .render('portal/index', vm);
+  } catch (e) { next(e); }
+});
+
 // ---------- Mipangilio (jina, portal, malipo)
 router.get('/settings', owner, (req, res) => {
   const t = res.locals.tenant;
@@ -275,15 +403,14 @@ router.post('/settings', owner, async (req, res, next) => {
     const b = req.body, t = res.locals.tenant;
     const name = String(b.name || '').trim().slice(0, 80);
     if (name.length < 2) { flash(req, 'error', 'Andika jina la biashara.'); return res.redirect('/app/settings'); }
-    const color = /^#[0-9a-f]{6}$/i.test(b.portal_color || '') ? b.portal_color : null;
     let provider = ['none', 'azampay', 'selcom', 'mock'].includes(b.pay_provider) ? b.pay_provider : 'none';
     if (provider === 'mock' && pay.isProd) provider = 'none';
     // funguo mpya zinachukua nafasi ya za zamani; kisanduku kikiachwa wazi, ya zamani inabaki
     const old = secret.open(t.pay_config), cfg = provider === t.pay_provider ? { ...old } : {};
     for (const [k] of (pay.providers[provider] || { fields: [] }).fields) { const v = String(b['pay_' + k] || '').trim(); if (v) cfg[k] = v.slice(0, 300); }
     if (provider === 'azampay') cfg.live = b.pay_live === '1';
-    await pool.query(`UPDATE tenants SET name=$2, support_phone=$3, portal_title=$4, portal_color=$5, pay_provider=$6, pay_config=$7 WHERE id=$1`,
-      [t.id, name, phone255(b.support_phone) || null, String(b.portal_title || '').trim().slice(0, 60) || null, color, provider, secret.seal(cfg)]);
+    await pool.query(`UPDATE tenants SET name=$2, support_phone=$3, pay_provider=$4, pay_config=$5 WHERE id=$1`,
+      [t.id, name, phone255(b.support_phone) || null, provider, secret.seal(cfg)]);
     req.session.user.tenant_name = name;
     flash(req, 'success', 'Mipangilio imehifadhiwa.');
     res.redirect('/app/settings');

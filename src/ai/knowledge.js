@@ -71,6 +71,25 @@ muamala. Pesa ikiwa imeingia, athibitishe kwa mkono (kitufe "Thibitisha" kwenye 
 ya muamala: vocha inatolewa mara moja tu. Usibuni namba ya muamala; muulize mmiliki. Pesa haikuingia: reject_payment (pending tu).
 Jibu la mtoa huduma likichelewa baada ya "Muda umeisha" au kukataliwa, mfumo bado unatoa vocha (mara moja tu).
 
+## Takwimu, AP, maeneo, kuzuia kushare na ukurasa wa WiFi (Desemba 2026)
+- Dashibodi inaonyesha "Mapato leo" ukilinganisha na jana hadi saa hiyo hiyo, jana, wiki hii, mwezi huu, wateja leo, walio hewani,
+  na grafu "Leo dhidi ya jana" (mapato ya kujumlisha kwa saa). "Takwimu" (/app/reports) ina siku 30, vifurushi na vifaa vinavyoingiza zaidi.
+  Zana: sales_analytics.
+- AP za Omada/Ruijie zinaonekana ZENYEWE chini ya kifaa chake (hakuna kuziongeza moja moja): mfumo unasoma MAC ya AP kutoka
+  RADIUS (Called-Station-Id) na kutoka URL ya portal. Mmiliki anaweza kuzipa majina kwenye ukurasa wa kifaa. AP "hewani" =
+  imeonekana dakika 15 zilizopita. Zana: access_points. Admin anaona wateja na AP wa wapangaji wote kwenye /admin/online.
+- Maeneo (roaming groups, /app/devices): vifaa vya eneo moja kwenye kundi moja. Kifurushi kikifungwa kwa eneo (Vifurushi -> Hariri -> Eneo),
+  vocha yake inakataliwa kwenye vifaa vya eneo lingine ("Vocha hii inatumika eneo la X tu").
+- Kasi: script ya MikroTik HAIWEKI kikomo chochote cha kasi chake (inaondoa rate-limit ya hotspot user profile na kuonya kama kuna simple
+  queue za mkono). Kasi ya kifurushi ikiachwa tupu = kasi kamili. Kasi ikiwa ndogo kuliko intaneti: angalia CPU ya router, queue za mkono,
+  au kasi iliyowekwa kwenye kifurushi.
+- Kuzuia mteja kushare (hotspot ya simu): ukurasa wa kifaa -> Mipangilio -> "Zuia kushare". MikroTik: script inaweka TTL=1 kwa wateja
+  (paste upya amri ya kifaa baada ya kubadilisha). Omada/Ruijie peke yake HAZIWEZI kuzuia hili: zinahitaji MikroTik kama gateway mbele
+  yake, na ukurasa wa kifaa unatoa amri ya TTL ya kuweka kwenye MikroTik hiyo. Simu chache zilizobadilishwa (root) zinaweza kukwepa.
+- Ukurasa wa WiFi (/app/portal): mmiliki anaweka nembo, rangi, kichwa, ujumbe wa kukaribisha, tangazo, maandishi ya chini, mandhari
+  (mwanga/giza), kichwa cha bendera, pembe, na kuficha/kuonyesha sehemu (lipa kwa simu, vocha, "Una shida?", simu ya msaada). Ana onyesho
+  la moja kwa moja kabla ya kuhifadhi.
+
 ## Kurasa muhimu
 /app (dashibodi), /app/devices, /app/devices/<id> (hatua za kuunganisha + secret), /app/packages, /app/vouchers,
 /app/vouchers/print?batch=<kundi>, /app/payments, /app/staff, /app/settings, /app/billing, /account,

@@ -15,8 +15,8 @@ async function create(db, tenantId, packageId, { source = 'manual', userId = nul
   throw new Error('Imeshindwa kutengeneza vocha');
 }
 
-const VSQL = `SELECT v.*, p.name package_name, p.minutes, p.data_mb, p.rate_up, p.rate_down, p.devices_max
-  FROM vouchers v JOIN packages p ON p.id = v.package_id`;
+const VSQL = `SELECT v.*, p.name package_name, p.minutes, p.data_mb, p.rate_up, p.rate_down, p.devices_max, p.group_id pkg_group, g.name group_name
+  FROM vouchers v JOIN packages p ON p.id = v.package_id LEFT JOIN roaming_groups g ON g.id = p.group_id`;
 
 async function find(tenantId, code) {
   const { rows: [v] } = await pool.query(`${VSQL} WHERE v.tenant_id=$1 AND v.code=$2`, [tenantId, normCode(code)]);
@@ -24,13 +24,15 @@ async function find(tenantId, code) {
 }
 
 // Hali ya vocha kabla ya kumpeleka mteja kwenye kifaa (ujumbe mzuri kwenye portal)
-function problem(v, mac) {
+function problem(v, mac, device) {
   if (!v) return 'Vocha hii haipo. Hakikisha umeiandika sawasawa.';
   if (v.status === 'void') return 'Vocha hii imefutwa.';
   if (v.status === 'expired' || (v.expires_at && new Date(v.expires_at) <= new Date())) return 'Muda wa vocha hii umeisha.';
   if (v.data_mb && Number(v.bytes_used) >= v.data_mb * 1048576) return 'Data ya vocha hii imekwisha.';
   const m = normMac(mac);
   if (m && v.macs.length >= v.devices_max && !v.macs.includes(m)) return 'Vocha hii inatumika kwenye kifaa kingine.';
+  // roaming group: kifurushi cha eneo fulani kinafanya kazi kwenye vifaa/AP za eneo hilo tu
+  if (device && v.pkg_group && Number(v.pkg_group) !== Number(device.group_id)) return `Vocha hii inatumika eneo la ${v.group_name || 'jingine'} tu.`;
   return null;
 }
 
@@ -46,7 +48,7 @@ async function authorize(device, username, passwordOk, mac) {
     const { rows: [v] } = await client.query(`${VSQL} WHERE v.tenant_id=$1 AND v.code=$2 FOR UPDATE OF v`, [device.tenant_id, code]);
     if (!v || !passwordOk(v.code)) { await client.query('ROLLBACK'); return { ok: false, reason: 'Vocha si sahihi' }; }
     const m = normMac(mac);
-    const why = problem(v, m);
+    const why = problem(v, m, device);
     if (why) {
       if (v.status === 'active' && v.expires_at && new Date(v.expires_at) <= new Date()) await client.query("UPDATE vouchers SET status='expired' WHERE id=$1", [v.id]);
       await client.query('COMMIT');
@@ -78,8 +80,8 @@ async function account(device, a) {
   const { rows: [v] } = code
     ? await pool.query('SELECT id FROM vouchers WHERE tenant_id=$1 AND code=$2', [device.tenant_id, code])
     : { rows: [] };
-  await pool.query(`INSERT INTO sessions (tenant_id, device_id, voucher_id, acct_id, username, mac, ip, bytes_in, bytes_out, stopped_at)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9, CASE WHEN $10 THEN now() END)
+  await pool.query(`INSERT INTO sessions (tenant_id, device_id, voucher_id, acct_id, username, mac, ip, bytes_in, bytes_out, stopped_at, ap_mac)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9, CASE WHEN $10 THEN now() END, $11)
     ON CONFLICT (device_id, acct_id) DO UPDATE SET updated_at=now(),
       -- kasi = tofauti ya byte / sekunde tangu taarifa iliyopita (SET inasoma thamani za zamani za safu)
       rate_up = CASE WHEN $10 THEN NULL WHEN EXCLUDED.bytes_in >= sessions.bytes_in AND now() - sessions.updated_at >= interval '5 seconds'
@@ -88,9 +90,9 @@ async function account(device, a) {
         THEN ((EXCLUDED.bytes_out - sessions.bytes_out) / extract(epoch FROM now() - sessions.updated_at))::bigint ELSE sessions.rate_down END,
       rate_at = CASE WHEN $10 THEN NULL WHEN now() - sessions.updated_at >= interval '5 seconds' THEN now() ELSE sessions.rate_at END,
       bytes_in=GREATEST(sessions.bytes_in, EXCLUDED.bytes_in), bytes_out=GREATEST(sessions.bytes_out, EXCLUDED.bytes_out),
-      ip=COALESCE(EXCLUDED.ip, sessions.ip), stopped_at=COALESCE(sessions.stopped_at, EXCLUDED.stopped_at)`,
+      ip=COALESCE(EXCLUDED.ip, sessions.ip), ap_mac=COALESCE(EXCLUDED.ap_mac, sessions.ap_mac), stopped_at=COALESCE(sessions.stopped_at, EXCLUDED.stopped_at)`,
   [device.tenant_id, device.id, v ? v.id : null, String(a.sessionId).slice(0, 100), code || null, normMac(a.mac) || null, a.ip || null,
-    a.bytesIn || 0, a.bytesOut || 0, a.status === 2]);
+    a.bytesIn || 0, a.bytesOut || 0, a.status === 2, a.apMac || null]);
   if (v) {
     await pool.query(`UPDATE vouchers SET bytes_used=(SELECT COALESCE(sum(bytes_in + bytes_out),0) FROM sessions WHERE voucher_id=$1)
       WHERE id=$1`, [v.id]);

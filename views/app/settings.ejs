@@ -3,15 +3,12 @@
 <form method="post" action="/app/settings">
   <input type="hidden" name="_csrf" value="<%= csrf %>">
   <section class="card">
-    <h2>Biashara na ukurasa wa WiFi</h2>
+    <h2>Biashara</h2>
     <div class="row">
       <label>Jina la biashara<input name="name" value="<%= tenant.name %>" required maxlength="80"></label>
       <label>Simu ya msaada (inaonekana kwa wateja)<input name="support_phone" value="<%= tenant.support_phone ? '0' + tenant.support_phone.slice(3) : '' %>" inputmode="tel"></label>
     </div>
-    <div class="row">
-      <label>Kichwa cha ukurasa wa WiFi<input name="portal_title" value="<%= tenant.portal_title || '' %>" maxlength="60" placeholder="<%= tenant.name %> WiFi"></label>
-      <label>Rangi<input name="portal_color" type="color" value="<%= tenant.portal_color || '#E8620F' %>"></label>
-    </div>
+    <p class="muted small" style="margin:4px 0 0">Nembo, rangi, maandishi na sehemu za ukurasa wa WiFi wanaouona wateja: <a href="/app/portal"><b>Badilisha ukurasa wa WiFi →</b></a></p>
   </section>
   <section class="card">
     <h2>Malipo ya simu (M-Pesa, Tigo Pesa, Airtel Money, HaloPesa)</h2>

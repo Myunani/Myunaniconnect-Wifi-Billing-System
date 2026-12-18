@@ -1,35 +1,36 @@
 <%- include('../partials/header') %>
-<div class="head"><h1>Vifurushi</h1></div>
+<div class="head"><div><h1>Vifurushi</h1><p class="muted small" style="margin:0">Mipango wanayonunua wateja kwenye ukurasa wa WiFi na kwenye vocha za karatasi.</p></div></div>
+
+<% if (!rows.length) { %>
+<section class="card empty"><h2>Weka kifurushi cha kwanza</h2><p class="muted">Mfano: <b>Saa 1 = Tsh 500</b>, <b>Siku 1 = Tsh 1,000</b>, <b>Wiki 1 = Tsh 5,000</b>.</p></section>
+<% } else { %>
+<div class="plans">
+  <% rows.forEach(p => { %>
+  <article class="plan<%= p.active ? '' : ' off' %>">
+    <div class="plan-top"><b class="plan-name"><%= p.name %></b>
+      <span class="pill <%= p.active ? 'good' : '' %>"><%= p.active ? 'Kinauzwa' : 'Kimesimamishwa' %></span></div>
+    <div class="plan-price"><%= money(p.price) %></div>
+    <ul class="plan-feat">
+      <li>⏱ <%= duration(p.minutes) %></li>
+      <li>⚡ <%= p.rate_down || p.rate_up ? (p.rate_down || 'kamili') + ' ↓ · ' + (p.rate_up || 'kamili') + ' ↑' : 'Kasi kamili' %></li>
+      <li>💾 <%= p.data_mb ? bytes(p.data_mb * 1048576) : 'Data bila kikomo' %></li>
+      <li>📱 Vifaa <%= p.devices_max %></li>
+      <li>📍 <%= p.group_name || 'Maeneo yote' %></li>
+    </ul>
+    <div class="plan-stats"><span><b><%= p.sold_month %></b> mwezi huu</span><span><b><%= p.unused %></b> vocha hazijatumika</span></div>
+    <div class="plan-act">
+      <details><summary class="btn small">Hariri</summary><div class="plan-edit"><%- include('../partials/package-form', { p, groups }) %></div></details>
+      <form class="inline" method="post" action="/app/packages/<%= p.id %>/toggle"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn small"><%= p.active ? 'Simamisha' : 'Rudisha' %></button></form>
+    </div>
+  </article>
+  <% }) %>
+</div>
+<% } %>
+
 <section class="card">
   <h2>Ongeza kifurushi</h2>
-  <form method="post" action="/app/packages">
-    <input type="hidden" name="_csrf" value="<%= csrf %>">
-    <div class="row">
-      <label>Jina<input name="name" maxlength="50" required placeholder="mf. Saa 24"></label>
-      <label>Bei (TSh)<input name="price" type="number" min="50" step="50" required placeholder="1000"></label>
-      <label>Muda<input name="amount" type="number" min="1" required value="1"></label>
-      <label>Kipimo<select name="unit"><option value="min">Dakika</option><option value="hour" selected>Saa</option><option value="day">Siku</option><option value="week">Wiki</option><option value="month">Mwezi (siku 30)</option></select></label>
-    </div>
-    <div class="row">
-      <label>Kikomo cha data, GB (hiari)<input name="data_gb" type="number" min="0.1" step="0.1" placeholder="bila kikomo"></label>
-      <label>Kasi ya kupakia (hiari)<input name="rate_up" placeholder="mf. 1M"></label>
-      <label>Kasi ya kupakua (hiari)<input name="rate_down" placeholder="mf. 3M"></label>
-      <label>Vifaa kwa vocha moja<input name="devices_max" type="number" min="1" max="10" value="1"></label>
-    </div>
-    <button class="btn primary">Ongeza</button>
-  </form>
-  <p class="muted small">Kasi: andika kama 512K, 2M au 10M. Muda unaanza mteja anapounganishwa mara ya kwanza.</p>
-</section>
-<section class="card">
-  <% if (!rows.length) { %><p class="muted">Bado hakuna kifurushi.</p><% } else { %>
-  <div class="scroll"><table>
-    <tr><th>Jina</th><th class="r">Bei</th><th>Muda</th><th>Data</th><th>Kasi ↑/↓</th><th>Vifaa</th><th>Hali</th><th></th></tr>
-    <% rows.forEach(p => { %>
-    <tr><td><b><%= p.name %></b></td><td class="r"><%= money(p.price) %></td><td><%= duration(p.minutes) %></td>
-      <td><%= p.data_mb ? bytes(p.data_mb * 1048576) : 'Bila kikomo' %></td><td><%= p.rate_up || '-' %> / <%= p.rate_down || '-' %></td><td><%= p.devices_max %></td>
-      <td><span class="pill <%= p.active ? 'good' : '' %>"><%= p.active ? 'Kinauzwa' : 'Kimesimamishwa' %></span></td>
-      <td><form class="inline" method="post" action="/app/packages/<%= p.id %>/toggle"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn small"><%= p.active ? 'Simamisha' : 'Rudisha' %></button></form></td></tr>
-    <% }) %>
-  </table></div><% } %>
+  <%- include('../partials/package-form', { p: null, groups }) %>
+  <p class="muted small" style="margin-bottom:0">Kasi: andika kama <code>512K</code>, <code>2M</code> au <code>10M</code>. <b>Ukiacha kasi tupu, mteja anapata kasi yote ya intaneti yako</b>:
+    router haiweki kikomo chochote chake. Muda unaanza mteja anapounganishwa mara ya kwanza.</p>
 </section>
 <%- include('../partials/footer') %>

@@ -12,6 +12,7 @@ const vouchers = require('../vouchers');
 const invoices = require('../invoices');
 const pay = require('../pay');
 const ops = require('../ops');
+const analytics = require('../analytics');
 const { LABEL: VENDOR } = require('../vendors');
 const U = require('../util');
 
@@ -157,6 +158,34 @@ tool('list_devices', {
   },
 });
 
+tool('sales_analytics', {
+  roles: ['owner'],
+  description: 'Takwimu za mapato na wateja: leo, jana (pia jana hadi saa hii), wiki hii, mwezi huu, mabadiliko kwa asilimia, mapato kwa siku 14 zilizopita, vifurushi na vifaa vinavyoingiza zaidi. Mapato = bei ya vocha zilizoanza kutumika; wateja = vifaa (MAC) tofauti vilivyounganishwa.',
+  schema: obj(),
+  async run(ctx) {
+    const a = await analytics.overview(ctx.tenantId), r = a.revenue;
+    return { revenue: { today: r.today, today_mobile_payments: r.today_mobile, yesterday: r.yesterday, yesterday_same_time: r.yesterday_so_far,
+        change_vs_yesterday_same_time_pct: analytics.change(r.today, r.yesterday_so_far), this_week: r.week, this_month: r.month,
+        change_vs_last_month_same_point_pct: analytics.change(r.month, r.prev_month_so_far) },
+      customers: a.customers, vouchers_sold: a.vouchers, last_14_days: a.days.slice(-14),
+      top_packages: a.packages.slice(0, 5), top_devices: a.devices.slice(0, 5), page: '/app/reports' };
+  },
+});
+
+tool('access_points', {
+  roles: ['owner'],
+  description: 'AP (access points) za Omada/Ruijie zilizoonekana zenyewe chini ya kila kifaa, na eneo (roaming group). "live" = AP imeonekana dakika 15 zilizopita (AP isiyo na mteja haitumi kitu, kwa hiyo inaweza kuonekana kimya). MikroTik haina AP hapa.',
+  schema: obj(),
+  async run(ctx) {
+    const { rows } = await pool.query(`SELECT a.mac, a.name, a.ssid, a.ip, a.last_seen, d.id device_id, d.name device, g.name area,
+        (SELECT count(*) FROM sessions s WHERE s.device_id=a.device_id AND s.ap_mac=a.mac AND s.stopped_at IS NULL)::int online
+      FROM access_points a JOIN devices d ON d.id=a.device_id LEFT JOIN roaming_groups g ON g.id=d.group_id
+      WHERE a.tenant_id=$1 ORDER BY d.id, a.last_seen DESC LIMIT 200`, [ctx.tenantId]);
+    return { access_points: rows.map((x) => ({ ...x, live: live(x.last_seen), last_seen: when(x.last_seen) })), count: rows.length,
+      live: rows.filter((x) => live(x.last_seen)).length };
+  },
+});
+
 tool('diagnose_device', {
   roles: ['owner', 'admin'],
   description: 'Chunguza kifaa kimoja kwa kina: kimeunganishwa? RADIUS na portal vinaonekana? wateja wanaingia? Inarudisha matatizo yanayowezekana na suluhisho. Tumia mteja akisema "WiFi haifanyi kazi", "vocha haikubali", "ukurasa haufunguki".',
@@ -185,9 +214,10 @@ tool('list_packages', {
   schema: obj(),
   async run(ctx) {
     const rows = (await pool.query('SELECT * FROM packages WHERE tenant_id=$1 ORDER BY active DESC, sort, price, id', [ctx.tenantId])).rows;
+    const groups = Object.fromEntries((await pool.query('SELECT id, name FROM roaming_groups WHERE tenant_id=$1', [ctx.tenantId])).rows.map((g) => [g.id, g.name]));
     return { packages: rows.map((p) => ({ id: p.id, name: p.name, price: p.price, duration: U.duration(p.minutes), minutes: p.minutes,
       data_limit: p.data_mb ? `${Math.round(p.data_mb / 1024 * 100) / 100} GB` : 'bila kikomo', speed_up: p.rate_up || 'bila kikomo', speed_down: p.rate_down || 'bila kikomo',
-      devices_per_voucher: p.devices_max, active: p.active })) };
+      devices_per_voucher: p.devices_max, active: p.active, area: p.group_id ? (groups[p.group_id] || 'eneo') : 'maeneo yote' })) };
   },
 });
 

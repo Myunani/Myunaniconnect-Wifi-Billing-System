@@ -17,6 +17,33 @@
   <p class="muted small">Ukurasa huu unajisasisha wenyewe. Hatua ya mwisho inakamilika ukiunganisha simu kwenye WiFi.</p>
 </section>
 
+<% if (d.vendor !== 'mikrotik') { const liveN = aps.filter(x => x.live).length; %>
+<section class="card" id="aps">
+  <div class="card-h"><h2>Access Points (<%= liveN %> hewani / <%= aps.length %>)</h2><span class="muted">Zinaongezwa zenyewe</span></div>
+  <% if (!aps.length) { %>
+    <p class="muted">Bado hakuna AP iliyoonekana. Ukimaliza hatua za kuunganisha chini, kila AP iliyo <b>adopted</b> kwenye <%= LABEL[d.vendor] %> controller
+      itaonekana hapa mteja wa kwanza akiunganishwa kupitia AP hiyo. Hakuna cha kuongeza kwa mkono.</p>
+  <% } else { %>
+  <div class="ap-list">
+    <% aps.forEach(a => { %>
+    <div class="ap-row<%= a.live ? '' : ' off' %>">
+      <span class="ap-ic" aria-hidden="true">📶</span>
+      <div><div class="nm"><%= a.name || a.mac %></div>
+        <div class="meta"><%= a.name ? a.mac + ' · ' : '' %><%= a.ssid ? 'SSID ' + a.ssid + ' · ' : '' %><%= a.ip ? a.ip + ' · ' : '' %><%= a.live ? 'hewani' : 'mara ya mwisho ' + ago(a.last_seen) %></div></div>
+      <div class="cl"><b><%= a.online %></b><small>wateja</small></div>
+      <div class="act"><details><summary class="btn small">Badilisha</summary>
+        <form class="rename" method="post" action="/app/devices/<%= d.id %>/aps/<%= a.id %>"><input type="hidden" name="_csrf" value="<%= csrf %>">
+          <input name="name" value="<%= a.name || '' %>" placeholder="Jina, mf. Stendi Kaskazini" maxlength="60"><button class="btn small primary">Hifadhi</button></form>
+        <form class="inline" method="post" action="/app/devices/<%= d.id %>/aps/<%= a.id %>/delete" data-confirm="Ondoa AP hii kwenye orodha? Ikionekana tena itarudi yenyewe.">
+          <input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn small danger" style="margin-top:6px">Ondoa</button></form></details></div>
+    </div>
+    <% }) %>
+  </div>
+  <p class="muted small" style="margin-bottom:0">"Hewani" = AP imeonekana dakika 15 zilizopita (mteja ameingia au anatumia intaneti kupitia AP hiyo). AP isiyo na wateja haitumi chochote, kwa hiyo inaweza kuonekana "kimya" hata ikiwa imewaka.</p>
+  <% } %>
+</section>
+<% } %>
+
 <section class="card">
   <h2>Jinsi ya kuunganisha</h2>
   <% if (d.vendor === 'mikrotik') { %>
@@ -57,17 +84,33 @@
   <p class="muted small">Siri (RADIUS secret) ni ya kifaa hiki tu. Usiitume kwa mtu yeyote.</p>
 </section>
 
-<section class="card">
-  <h2>Badilisha</h2>
+<section class="card" id="mipangilio">
+  <h2>Mipangilio ya kifaa</h2>
   <form method="post" action="/app/devices/<%= d.id %>">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <div class="row">
       <label>Jina<input name="name" value="<%= d.name %>" maxlength="60" required></label>
       <label>Mahali<input name="location" value="<%= d.location || '' %>" maxlength="80"></label>
+      <label>Eneo (roaming group)
+        <select name="group_id"><option value="">Maeneo yote / bila eneo</option>
+          <% groups.forEach(g => { %><option value="<%= g.id %>" <%= d.group_id === g.id ? 'selected' : '' %>><%= g.name %></option><% }) %></select>
+        <% if (!groups.length) { %><span class="muted small"><a href="/app/devices#maeneo">Ongeza eneo</a> kwanza.</span><% } %></label>
     </div>
-    <button class="btn primary">Hifadhi</button>
+    <label class="opt"><input type="checkbox" name="no_tether" <%= (d.options || {}).noTether ? 'checked' : '' %>>
+      <div><b>Zuia mteja kushare intaneti kwa hotspot ya simu yake</b>
+        <% if (d.vendor === 'mikrotik') { %><span>Router inaweka TTL=1 kwenye pakiti za wateja: simu iliyounganishwa ikiwasha hotspot, simu nyingine hazipati intaneti.
+          Baada ya kubadilisha, bandika tena mstari wa MikroTik (hatua ya 2 juu).</span>
+        <% } else { %><span>AP za <%= LABEL[d.vendor] %> zenyewe haziwezi kufanya hivi. Inafanya kazi ukiwa na <b>MikroTik kama gateway</b> mbele ya AP hizi: washa hapa,
+          kisha bandika mstari wa chini kwenye Terminal ya MikroTik hiyo.</span><% } %></div></label>
+    <% if (d.vendor !== 'mikrotik') { %>
+    <label style="max-width:320px">Interface ya MikroTik inayokwenda kwenye AP<input name="tether_lan" value="<%= lan %>" maxlength="40" pattern="[A-Za-z0-9_.\-]{1,40}"></label>
+    <% if ((d.options || {}).noTether) { %>
+    <div class="copy" style="margin-top:10px"><code id="ttlcmd" class="wrap"><%= ttlCommand %></code><button type="button" class="btn primary" data-copy="ttlcmd">Nakili</button></div>
+    <p class="muted small">Kwa kawaida ni <code>bridge</code>. Gateway ya Omada (ER605) au ya Reyee haina chaguo hili; hapo tumia MikroTik mbele, au kikomo cha kifaa 1 kwa vocha.</p>
+    <% } %><% } %>
+    <button class="btn primary" style="margin-top:12px">Hifadhi</button>
   </form>
-  <form method="post" action="/app/devices/<%= d.id %>/delete" data-confirm="Ondoa kifaa hiki? Wateja wake hawataweza kuunganishwa." style="margin-top:12px">
+  <form method="post" action="/app/devices/<%= d.id %>/delete" data-confirm="Ondoa kifaa hiki? Wateja wake hawataweza kuunganishwa." style="margin-top:16px">
     <input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn danger">Ondoa kifaa</button>
   </form>
 </section>

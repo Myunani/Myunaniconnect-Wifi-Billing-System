@@ -128,6 +128,30 @@ router.post('/invoices/:id', async (req, res, next) => {
 });
 
 // ---------- Seva: hali, backup, sasisha, washa upya (kupitia msaidizi wa root; hakuna shell)
+// Wateja walio hewani na AP kwa wapangaji wote (inajisasisha kila sekunde 30)
+router.get('/online', async (req, res, next) => {
+  try {
+    const F = "s.rate_at > now() - interval '11 minutes'";
+    const { rows: [tot] } = await pool.query(`SELECT count(*)::int n, COALESCE(sum(rate_down) FILTER (WHERE ${F}),0)::bigint down,
+        COALESCE(sum(rate_up) FILTER (WHERE ${F}),0)::bigint up, count(DISTINCT tenant_id)::int tenants
+      FROM sessions s WHERE stopped_at IS NULL`);
+    const { rows: [ap] } = await pool.query(`SELECT count(*) FILTER (WHERE last_seen > now() - interval '15 minutes')::int live, count(*)::int total FROM access_points`);
+    const { rows: [dv] } = await pool.query(`SELECT count(*) FILTER (WHERE radius_seen_at > now() - interval '15 minutes')::int live, count(*)::int total FROM devices`);
+    const byTenant = (await pool.query(`SELECT t.id, t.name, count(s.id)::int n,
+        COALESCE(sum(s.rate_down) FILTER (WHERE ${F}),0)::bigint down, COALESCE(sum(s.rate_up) FILTER (WHERE ${F}),0)::bigint up,
+        (SELECT count(*) FROM access_points a WHERE a.tenant_id=t.id AND a.last_seen > now() - interval '15 minutes')::int aps,
+        (SELECT count(*) FROM devices d WHERE d.tenant_id=t.id AND d.radius_seen_at > now() - interval '15 minutes')::int devs
+      FROM tenants t LEFT JOIN sessions s ON s.tenant_id=t.id AND s.stopped_at IS NULL
+      GROUP BY t.id ORDER BY n DESC, t.name LIMIT 200`)).rows;
+    const sessions = (await pool.query(`SELECT s.*, (${F}) fresh, t.name tenant, d.name device, a.name ap_name, p.name pkg FROM sessions s
+      JOIN tenants t ON t.id=s.tenant_id LEFT JOIN devices d ON d.id=s.device_id
+      LEFT JOIN access_points a ON a.device_id=s.device_id AND a.mac=s.ap_mac
+      LEFT JOIN vouchers v ON v.id=s.voucher_id LEFT JOIN packages p ON p.id=v.package_id
+      WHERE s.stopped_at IS NULL ORDER BY COALESCE(s.rate_down,0) DESC, s.started_at DESC LIMIT 300`)).rows;
+    res.render('admin/online', { title: 'Hewani sasa', tot, ap, dv, byTenant, sessions });
+  } catch (e) { next(e); }
+});
+
 router.get('/server', async (req, res, next) => {
   try {
     res.render('admin/server', { title: 'Seva', s: await ops.status({ checkLatest: req.query.check === '1' }), LABEL: ops.LABEL, errs: ops.recentErrors(15) });

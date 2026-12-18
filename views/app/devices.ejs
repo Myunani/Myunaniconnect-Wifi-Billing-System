@@ -1,18 +1,48 @@
 <%- include('../partials/header') %>
-<div class="head"><h1>Vifaa</h1><a class="btn primary" href="/app/devices/new">+ Ongeza kifaa</a></div>
+<div class="head"><div><h1>Vifaa na AP</h1><p class="muted small" style="margin:0">Router za MikroTik, na controller/site za Omada au Ruijie. AP zote zilizo chini yake zinaonekana zenyewe.</p></div>
+  <a class="btn primary" href="/app/devices/new">+ Ongeza kifaa</a></div>
 <% if (!rows.length) { %>
-<section class="card"><p>Bado hujaongeza kifaa. <a href="/app/devices/new">Ongeza MikroTik, Omada au Ruijie</a>: inachukua dakika chache.</p></section>
+<section class="card empty">
+  <h2>Bado hujaongeza kifaa</h2>
+  <p class="muted">Ongeza MikroTik (mstari mmoja kwenye Terminal), au Omada/Ruijie (fomu moja kwenye controller). AP zote zilizo adopted kwenye controller zinaingia zenyewe.</p>
+  <a class="btn primary" href="/app/devices/new">Ongeza kifaa cha kwanza</a>
+</section>
 <% } else { %>
-<section class="card"><div class="scroll"><table>
-  <tr><th>Jina</th><th>Aina</th><th>Mahali</th><th>Hali</th><th>Mara ya mwisho</th><th></th></tr>
+<div class="dev-grid">
   <% rows.forEach(d => { const live = d.radius_seen_at && Date.now() - new Date(d.radius_seen_at) < 15 * 60e3; %>
-  <tr>
-    <td><b><%= d.name %></b><br><code class="small muted"><%= d.code %></code></td><td><%= LABEL[d.vendor] %></td><td><%= d.location || '-' %></td>
-    <td><% if (!d.radius_seen_at) { %><span class="pill warn">Haijaunganishwa</span><% } else if (live) { %><span class="pill good">Hewani</span><% } else { %><span class="pill">Kimya</span><% } %></td>
-    <td><%= d.radius_seen_at ? ago(d.radius_seen_at) : '-' %></td>
-    <td><a class="btn small" href="/app/devices/<%= d.id %>"><%= d.radius_seen_at ? 'Fungua' : 'Maelekezo' %></a></td>
-  </tr>
+  <a class="dev-card" href="/app/devices/<%= d.id %>">
+    <div class="dev-top">
+      <span class="vend v-<%= d.vendor %>"><%= LABEL[d.vendor] %></span>
+      <% if (!d.radius_seen_at) { %><span class="pill warn">Haijaunganishwa</span><% } else if (live) { %><span class="pill good"><i class="dot"></i>Hewani</span><% } else { %><span class="pill">Kimya · <%= ago(d.radius_seen_at) %></span><% } %>
+    </div>
+    <b class="dev-name"><%= d.name %></b>
+    <span class="muted small"><%= [d.group_name ? '📍 ' + d.group_name : null, d.location].filter(Boolean).join(' · ') || 'Eneo halijawekwa' %></span>
+    <div class="dev-nums">
+      <div><b><%= d.online %></b><small>wateja hewani</small></div>
+      <% if (d.vendor !== 'mikrotik') { %><div><b><%= d.aps_live %><span class="muted">/<%= d.aps %></span></b><small>AP hewani</small></div><% } %>
+      <div><b><%= (d.options || {}).noTether ? '✓' : '–' %></b><small>zuia kushare</small></div>
+    </div>
+  </a>
   <% }) %>
-</table></div></section>
+</div>
 <% } %>
+
+<section class="card" id="maeneo">
+  <div class="card-h"><h2>Maeneo (roaming groups)</h2><span class="muted">Hiari</span></div>
+  <p class="muted small">Weka vifaa vya eneo moja kwenye kundi moja (mf. <b>Kivungu</b>, <b>Magomeni</b>). Mteja anahama AP moja kwenda nyingine ndani ya eneo bila kuingia upya.
+    Kifurushi kinaweza kufungwa kwa eneo moja (Vifurushi → Eneo); kisipofungwa, vocha inafanya kazi maeneo yote.</p>
+  <div class="chips">
+    <% groups.forEach(g => { const n = rows.filter(d => d.group_id === g.id).length; %>
+    <span class="chip">📍 <b><%= g.name %></b> <span class="muted"><%= n %> vifaa</span>
+      <form class="inline" method="post" action="/app/groups/<%= g.id %>/delete" data-confirm="Ondoa eneo <%= g.name %>? Vifaa na vifurushi vyake vitakuwa vya maeneo yote.">
+        <input type="hidden" name="_csrf" value="<%= csrf %>"><button class="x" aria-label="Ondoa <%= g.name %>">×</button></form></span>
+    <% }) %>
+    <% if (!groups.length) { %><span class="muted small">Bado hakuna eneo.</span><% } %>
+  </div>
+  <form class="add-inline" method="post" action="/app/groups">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <input name="name" placeholder="Jina la eneo, mf. Kivungu" maxlength="40" required aria-label="Jina la eneo">
+    <button class="btn">+ Ongeza eneo</button>
+  </form>
+</section>
 <%- include('../partials/footer') %>

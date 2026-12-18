@@ -9,13 +9,16 @@
       <% const at = (p) => path === p || path.startsWith(p + '/'); %>
       <% if (user.role === 'admin') { %>
         <% L('/admin', 'Wapangaji', path === '/admin' || at('/admin/tenants')) %>
+        <% L('/admin/online', 'Hewani sasa', at('/admin/online')) %>
         <% L('/admin/invoices', 'Ankara', at('/admin/invoices')) %>
         <% L('/admin/server', 'Seva', at('/admin/server')) %>
       <% } else { %>
         <% L('/app', 'Dashibodi', path === '/app') %>
         <% if (user.role === 'owner') { %>
+          <% L('/app/reports', 'Takwimu', at('/app/reports')) %>
           <% L('/app/devices', 'Vifaa', at('/app/devices')) %>
           <% L('/app/packages', 'Vifurushi', at('/app/packages')) %>
+          <% L('/app/portal', 'Ukurasa wa WiFi', at('/app/portal')) %>
         <% } %>
         <% L('/app/vouchers', 'Vocha', at('/app/vouchers')) %>
         <a href="/app/messages" class="<%= at('/app/messages') ? 'on' : '' %>">Ujumbe<% if (typeof newMessages !== 'undefined' && newMessages) { %><span class="nav-count" aria-label="<%= newMessages %> mpya"><%= newMessages %></span><% } %></a>

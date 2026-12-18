@@ -1,20 +1,24 @@
 <%- include('_head', { pageTitle: title + ' · WiFi' }) %>
-<body class="wf" style="--brand:<%= color %>">
-<main class="wf-main">
+<% const payOn = canPay && ui.show_pay && !off; const showVoucher = ui.show_voucher || !payOn; const phone = ui.show_phone && d.support_phone ? nicePhone(d.support_phone) : null; %>
+<body class="wf th-<%= ui.theme %> sh-<%= ui.shape %> hd-<%= ui.header %><%= preview ? ' is-preview' : '' %>" style="--brand:<%= color %>">
+<main class="wf-main"<%= preview ? ' inert' : '' %>>
   <header class="wf-head">
-    <span class="wf-badge" aria-hidden="true"><%= String(title).trim().charAt(0).toUpperCase() %></span>
-    <div><b><%= title %></b><small><%= d.name %><%= d.location ? ' · ' + d.location : '' %></small></div>
+    <% if (logo || preview) { %><img class="wf-logo" src="<%= logo || '' %>" alt="" <%= logo ? '' : 'hidden' %>><% } %>
+    <span class="wf-badge" aria-hidden="true" <%= logo ? 'hidden' : '' %>><%= String(title).trim().charAt(0).toUpperCase() %></span>
+    <div class="wf-head-t"><b class="wf-title"><%= title %></b><small><%= d.name %><%= d.location ? ' · ' + d.location : '' %></small></div>
+    <p class="wf-welcome" <%= ui.welcome ? '' : 'hidden' %>><%= ui.welcome %></p>
   </header>
+  <p class="wf-notice" role="status" <%= ui.notice ? '' : 'hidden' %>><span aria-hidden="true">📣</span> <span><%= ui.notice %></span></p>
 
-  <% if (off) { %><p class="wf-off" role="alert">Huduma ya WiFi hii imesimamishwa kwa muda. Wasiliana na mmiliki<%= d.support_phone ? ': ' + nicePhone(d.support_phone) : '' %>.</p><% } %>
+  <% if (off) { %><p class="wf-off" role="alert">Huduma ya WiFi hii imesimamishwa kwa muda. Wasiliana na mmiliki<%= phone ? ': ' + phone : '' %>.</p><% } %>
   <% if (error) { %><p class="wf-err" role="alert"><%= error %></p><% } %>
 
   <section class="wf-card">
-    <h1>Nunua WiFi</h1>
+    <h1><%= payOn ? 'Nunua WiFi' : 'Vifurushi na bei' %></h1>
     <% if (!packages.length) { %>
       <p class="wf-muted">Hakuna kifurushi kwa sasa. Wasiliana na mmiliki wa WiFi.</p>
     <% } else { %>
-    <form id="wf-pay" data-code="<%= d.code %>" <%= canPay && !off ? '' : 'data-off' %>>
+    <form id="wf-pay" data-code="<%= d.code %>" <%= payOn ? '' : 'data-off' %>>
       <div class="wf-pkgs" role="radiogroup" aria-label="Vifurushi">
         <% packages.forEach((p, i) => { %>
         <label class="wf-pkg">
@@ -24,7 +28,7 @@
         </label>
         <% }) %>
       </div>
-      <% if (canPay && !off) { %>
+      <% if (payOn) { %>
       <label class="wf-lbl">Namba ya simu ya kulipia
         <input type="tel" name="phone" inputmode="tel" autocomplete="tel" placeholder="07XX XXX XXX" maxlength="16" required></label>
       <label class="wf-lbl">Mtandao
@@ -37,13 +41,13 @@
       <% if (mock) { %><p class="wf-muted small">⚠️ Hali ya majaribio: malipo yanakubaliwa yenyewe.</p><% } %>
       <p class="wf-msg" id="wf-msg" aria-live="polite"></p>
       <% } else { %>
-      <p class="wf-muted">Nunua vocha kwa muuzaji<%= d.support_phone ? ' (' + nicePhone(d.support_phone) + ')' : '' %>, kisha iweke hapa chini.</p>
+      <p class="wf-muted">Nunua vocha kwa muuzaji<%= phone ? ' (' + phone + ')' : '' %>, kisha iweke hapa chini.</p>
       <% } %>
     </form>
     <% } %>
   </section>
 
-  <section class="wf-card">
+  <section class="wf-card" <%= showVoucher ? '' : 'hidden' %>>
     <h2>Una vocha?</h2>
     <form id="wf-connect" method="post" action="/p/<%= d.code %>/go">
       <input type="hidden" name="ctx" value="<%= ctx %>">
@@ -51,10 +55,11 @@
       <button class="wf-btn wf-dark">Unganisha</button>
     </form>
   </section>
+  <% if (ui.show_help) { %>
   <section class="wf-card" id="msaada">
     <% if (help.sent) { %>
       <h2>Ujumbe umetumwa ✓</h2>
-      <p class="wf-ok">Mmiliki wa WiFi ameupokea na atakupigia au kukutumia ujumbe kwenye namba uliyoweka.<%= d.support_phone ? ' Kama ni haraka, piga ' + nicePhone(d.support_phone) + '.' : '' %></p>
+      <p class="wf-ok">Mmiliki wa WiFi ameupokea na atakupigia au kukutumia ujumbe kwenye namba uliyoweka.<%= phone ? ' Kama ni haraka, piga ' + phone + '.' : '' %></p>
     <% } else { %>
     <details class="wf-help" <%= help.err || error ? 'open' : '' %>>
       <summary><b>Una shida kuunganisha?</b><small>Tuma ujumbe kwa mmiliki wa WiFi</small></summary>
@@ -75,7 +80,9 @@
     </details>
     <% } %>
   </section>
-  <p class="wf-foot"><%= d.support_phone ? 'Msaada: ' + nicePhone(d.support_phone) + ' · ' : '' %>Inaendeshwa na <%= brand %></p>
+  <% } %>
+  <p class="wf-foot-note" <%= ui.footer ? '' : 'hidden' %>><%= ui.footer %></p>
+  <p class="wf-foot"><%= phone ? 'Msaada: ' + phone + ' · ' : '' %>Inaendeshwa na <%= brand %></p>
 </main>
 </body>
 </html>

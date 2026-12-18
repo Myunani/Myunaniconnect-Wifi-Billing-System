@@ -32,6 +32,8 @@ app.use(helmet({
 app.use(compression());
 app.use((req, res, next) => { if (!/\.(css|js|svg|png|webp|ico)$/.test(req.path)) res.set('Cache-Control', 'no-store'); next(); });
 app.use(express.static(path.join(__dirname, '..', 'public'), { setHeaders: (res) => res.set('Cache-Control', res.req.query.v ? 'public, max-age=31536000, immutable' : 'no-cache') }));
+// nembo ya portal inakuja kama picha ndogo ndani ya fomu: kikomo kikubwa zaidi kwa njia hii tu
+app.post('/app/portal', express.urlencoded({ extended: false, limit: '400kb' }));
 app.use(express.urlencoded({ extended: false, limit: '100kb' }));
 app.use(express.json({ limit: '100kb' }));
 app.get('/ping', (req, res) => res.type('text').send('pong'));

@@ -91,6 +91,24 @@ function mikrotikScript(device, { base, host, radiusIp }) {
 /radius remove [find comment="${C}"]
 /radius add service=hotspot address=${radiusIp} secret="${q(device.secret)}" authentication-port=1812 accounting-port=1813 timeout=3s comment="${C}"
 /ip hotspot profile set [find] use-radius=yes radius-accounting=yes radius-interim-update=received login-by=http-pap,http-chap,cookie
+# KASI: router isiminye kasi. Kikomo pekee ni kile cha kifurushi (Mikrotik-Rate-Limit kutoka RADIUS); kifurushi bila kasi = kasi kamili.
+# Profaili za watumiaji: hakuna rate-limit, hakuna web proxy (transparent-proxy inapunguza kasi sana), vifaa vinadhibitiwa na RADIUS.
+:foreach u in=[/ip hotspot user profile find] do={
+  :do { /ip hotspot user profile unset $u rate-limit } on-error={}
+  :do { /ip hotspot user profile set $u transparent-proxy=no shared-users=unlimited } on-error={}
+}
+:if ([:len [/queue simple find dynamic=no disabled=no]] > 0) do={
+  :put "ONYO: router ina simple queue zako mwenyewe (Queues). Kama kasi ya wateja ni ndogo kuliko intaneti yako, ziangalie: script hii haizigusi."
+}
+# KUZUIA KUSHARE HOTSPOT YA SIMU: pakiti kwenda kwa mteja zinapewa TTL=1; simu ikizisambaza kwa simu nyingine zinakufa.
+/ip firewall mangle remove [find comment="${C}-ttl"]
+:do { /ipv6 firewall mangle remove [find comment="${C}-ttl"] } on-error={}
+${(device.options || {}).noTether ? `:foreach h in=[/ip hotspot find] do={
+  :local i [/ip hotspot get $h interface]
+  /ip firewall mangle add chain=postrouting out-interface=$i action=change-ttl new-ttl=set:1 passthrough=yes comment="${C}-ttl"
+  :do { /ipv6 firewall mangle add chain=postrouting out-interface=$i action=change-hop-limit new-hop-limit=set:1 passthrough=yes comment="${C}-ttl" } on-error={}
+}
+:put "Kuzuia kushare hotspot: IMEWASHWA"` : ':put "Kuzuia kushare hotspot: kimezimwa (kiwashe kwenye ukurasa wa kifaa)"'}
 /ip hotspot walled-garden remove [find comment="${C}"]
 /ip hotspot walled-garden add dst-host="${q(host)}" comment="${C}"
 /ip hotspot walled-garden ip remove [find comment="${C}"]
@@ -108,6 +126,20 @@ function mikrotikScript(device, { base, host, radiusIp }) {
 `;
 }
 
+// MikroTik iliyo gateway mbele ya AP za Omada/Ruijie: inaweka TTL=1 kwenye mtandao wa wateja (AP hizo zenyewe haziwezi).
+// lan = jina la interface inayokwenda kwenye AP (kwa kawaida "bridge").
+function tetherScript(device, lan) {
+  const C = 'myunani-billing';
+  const i = /^[A-Za-z0-9_.-]{1,40}$/.test(String(lan || '')) ? lan : 'bridge';
+  return `# Myunani Connect - zuia kushare hotspot ya simu (${device.code}) kwenye interface "${i}"
+:if ([:len [/interface find name="${i}"]] = 0) do={ :put "HAKUNA interface ${i}: badilisha jina kwenye ukurasa wa kifaa."; :error "interface haipo" }
+/ip firewall mangle remove [find comment="${C}-ttl-gw"]
+/ip firewall mangle add chain=postrouting out-interface="${i}" action=change-ttl new-ttl=set:1 passthrough=yes comment="${C}-ttl-gw"
+:do { /ipv6 firewall mangle remove [find comment="${C}-ttl-gw"]; /ipv6 firewall mangle add chain=postrouting out-interface="${i}" action=change-hop-limit new-hop-limit=set:1 passthrough=yes comment="${C}-ttl-gw" } on-error={}
+:put "TAYARI: simu zilizounganishwa kupitia ${i} haziwezi kusambaza intaneti kwa hotspot."
+`;
+}
+
 function mikrotikLoginHtml(device, base) {
   const url = `${base}/p/${device.code}?mac=$(mac-esc)&ip=$(ip)&link-login-only=$(link-login-only-esc)&link-orig=$(link-orig-esc)&error=$(error-esc)`;
   return `<!DOCTYPE html>
@@ -119,4 +151,4 @@ function mikrotikLoginHtml(device, base) {
 `;
 }
 
-module.exports = { LABEL, vendors, safeLogin, isLocalHost, mikrotikScript, mikrotikLoginHtml };
+module.exports = { LABEL, vendors, safeLogin, isLocalHost, mikrotikScript, mikrotikLoginHtml, tetherScript };

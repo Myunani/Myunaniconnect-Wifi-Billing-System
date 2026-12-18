@@ -1,5 +1,6 @@
 <%- include('_head', { pageTitle: 'Inakuunganisha…' }) %>
-<body class="wf">
+<% const ui = portalUi(d.portal); %>
+<body class="wf th-<%= ui.theme %> sh-<%= ui.shape %>" style="--brand:<%= /^#[0-9a-f]{6}$/i.test(d.portal_color || '') ? d.portal_color : '#E8620F' %>">
 <main class="wf-main">
   <section class="wf-card wf-done" <% if (redirect) { %>data-go="<%= redirect %>"<% } %>>
     <div class="wf-ok" aria-hidden="true">✓</div>

@@ -1,0 +1,78 @@
+<%- include('../partials/header') %>
+<div class="head"><div><h1>Ukurasa wa WiFi</h1><p class="muted small" style="margin:0">Ukurasa wanaouona wateja wanapounganishwa na WiFi yako. Badilisha upande wa kushoto, onyesho linabadilika papo hapo.</p></div>
+  <% if (devs[0]) { %><a class="btn" href="/p/<%= devs[0].code %>" target="_blank" rel="noopener">Fungua ukurasa halisi ↗</a><% } %></div>
+
+<div class="pz">
+<form method="post" action="/app/portal" class="pz-form" id="pz-form" data-portal-form data-max="<%= MAX_LOGO %>">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <input type="hidden" name="logo_data" id="pz-logo-data">
+  <input type="hidden" name="logo_remove" id="pz-logo-remove" value="0">
+
+  <section class="card">
+    <h2 class="sec-t">Utambulisho</h2>
+    <div class="pz-logo">
+      <div class="pz-thumb" id="pz-thumb">
+        <img id="pz-thumb-img" src="<%= logo || '' %>" alt="" <%= logo ? '' : 'hidden' %>>
+        <span id="pz-thumb-ph" <%= logo ? 'hidden' : '' %>><%= String(tenant.portal_title || tenant.name).trim().charAt(0).toUpperCase() %></span>
+      </div>
+      <div>
+        <b>Nembo</b>
+        <p class="muted small" style="margin:2px 0 8px">PNG, JPG au WEBP. Tunaipunguza yenyewe iwe nyepesi kwa simu za wateja.</p>
+        <label class="btn small pz-file">Chagua picha<input type="file" id="pz-file" accept="image/png,image/jpeg,image/webp"></label>
+        <button type="button" class="btn small" id="pz-logo-del" <%= logo ? '' : 'hidden' %>>Ondoa nembo</button>
+        <p class="small pz-err" id="pz-logo-err" role="alert" hidden></p>
+      </div>
+    </div>
+    <div class="row">
+      <label>Kichwa cha ukurasa<input name="portal_title" value="<%= tenant.portal_title || '' %>" maxlength="60" placeholder="<%= tenant.name %>"></label>
+      <label>Rangi ya biashara
+        <span class="pz-color"><input name="portal_color" type="color" id="pz-color" value="<%= tenant.portal_color || '#E8620F' %>">
+        <% ['#E8620F', '#D62F45', '#2E7D32', '#1565C0', '#6A1B9A', '#00838F', '#37474F'].forEach(c => { %><button type="button" class="pz-sw" data-color="<%= c %>" style="--c:<%= c %>" aria-label="Rangi <%= c %>"></button><% }) %></span></label>
+    </div>
+    <label>Ujumbe wa kukaribisha <span class="muted">(hiari)</span><input name="welcome" value="<%= ui.welcome %>" maxlength="140" placeholder="Karibu! Intaneti ya kasi kwa bei nafuu."></label>
+  </section>
+
+  <section class="card">
+    <h2 class="sec-t">Tangazo na maandishi</h2>
+    <label>Tangazo juu ya ukurasa <span class="muted">(hiari)</span><input name="notice" value="<%= ui.notice %>" maxlength="240" placeholder="Mf. Ofa: Siku 7 kwa Tsh 5,000 wiki hii!"></label>
+    <label>Maandishi ya chini <span class="muted">(hiari)</span><input name="footer" value="<%= ui.footer %>" maxlength="120" placeholder="Mf. Tunapatikana Kariakoo, Mtaa wa Congo"></label>
+  </section>
+
+  <section class="card">
+    <h2 class="sec-t">Muonekano</h2>
+    <div class="pz-opts">
+      <fieldset><legend>Mandhari</legend><div class="seg">
+        <% [['light', '☀️ Mwanga'], ['dark', '🌙 Giza']].forEach(([k, l]) => { %><label><input type="radio" name="theme" value="<%= k %>" <%= ui.theme === k ? 'checked' : '' %>><span><%= l %></span></label><% }) %></div></fieldset>
+      <fieldset><legend>Kichwa</legend><div class="seg">
+        <% [['banner', 'Bendera ya rangi'], ['plain', 'Rahisi']].forEach(([k, l]) => { %><label><input type="radio" name="header" value="<%= k %>" <%= ui.header === k ? 'checked' : '' %>><span><%= l %></span></label><% }) %></div></fieldset>
+      <fieldset><legend>Pembe</legend><div class="seg">
+        <% [['round', 'Mviringo'], ['square', 'Mraba']].forEach(([k, l]) => { %><label><input type="radio" name="shape" value="<%= k %>" <%= ui.shape === k ? 'checked' : '' %>><span><%= l %></span></label><% }) %></div></fieldset>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 class="sec-t">Sehemu za ukurasa</h2>
+    <div class="pz-toggles">
+      <% [['show_pay', 'Lipa kwa simu', tenant.pay_provider === 'none' ? 'Hujaweka malipo ya simu bado (Mipangilio).' : 'Mteja analipa M-Pesa, Mixx, Airtel au HaloPesa na kuunganishwa papo hapo.'],
+          ['show_voucher', 'Weka vocha', 'Kwa vocha za karatasi. Inabaki kama malipo ya simu yamezimwa.'],
+          ['show_help', '"Una shida kuunganisha?"', 'Mteja anakutumia ujumbe; unaupata kwenye Ujumbe.'],
+          ['show_phone', 'Simu ya msaada', tenant.support_phone ? 'Inaonyesha namba yako ya msaada.' : 'Weka namba ya msaada kwenye Mipangilio.']].forEach(([k, l, h]) => { %>
+      <label class="tog"><input type="checkbox" name="<%= k %>" value="1" <%= ui[k] ? 'checked' : '' %>><span class="tog-ui" aria-hidden="true"></span><span><b><%= l %></b><small class="muted"><%= h %></small></span></label>
+      <% }) %>
+    </div>
+  </section>
+
+  <div class="pz-save"><button class="btn primary big">Hifadhi ukurasa</button><span class="muted small" id="pz-dirty" hidden>Kuna mabadiliko hayajahifadhiwa</span></div>
+</form>
+
+<aside class="pz-prev" aria-label="Onyesho la ukurasa">
+  <div class="pz-prev-bar">
+    <b>Onyesho</b>
+    <% if (devs.length > 1) { %><select id="pz-dev" aria-label="Kifaa"><% devs.forEach(v => { %><option value="<%= v.code %>"><%= v.name %></option><% }) %></select><% } %>
+  </div>
+  <div class="phone"><div class="phone-notch" aria-hidden="true"></div>
+    <iframe id="pz-frame" title="Onyesho la ukurasa wa WiFi" src="/app/portal/preview" loading="lazy"></iframe></div>
+  <% if (!devs.length) { %><p class="muted small">Bado huna kifaa: onyesho linatumia jina la mfano.</p><% } %>
+</aside>
+</div>
+<%- include('../partials/footer') %>

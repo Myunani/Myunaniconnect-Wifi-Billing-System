@@ -1,0 +1,47 @@
+<%- include('../partials/header') %>
+<% const R = a.revenue, C = a.customers; %>
+<div class="head"><div><h1>Takwimu</h1><p class="muted small" style="margin:0">Mapato = vocha zilizoanza kutumika (kwa simu na za karatasi). Wateja = vifaa tofauti vilivyounganishwa.</p></div>
+  <a class="btn" href="/app">← Dashibodi</a></div>
+
+<div class="kpis">
+  <%- include('../partials/kpi', { hero: true, lb: 'Leo', value: money(R.today), d: change(R.today, R.yesterday_so_far), sub: 'Jana muda huu ' + money(R.yesterday_so_far) }) %>
+  <%- include('../partials/kpi', { lb: 'Jana', value: money(R.yesterday), d: null, sub: '<b>' + a.vouchers.yesterday + '</b> vocha' }) %>
+  <%- include('../partials/kpi', { lb: 'Wiki hii', value: money(R.week), d: change(R.week, R.prev_week_so_far), sub: '<b>' + a.vouchers.week + '</b> vocha' }) %>
+  <%- include('../partials/kpi', { lb: 'Mwezi huu', value: money(R.month), d: change(R.month, R.prev_month_so_far), sub: '<b>' + a.vouchers.month + '</b> vocha' }) %>
+</div>
+
+<h2 class="sec-t">Wateja</h2>
+<div class="kpis">
+  <%- include('../partials/kpi', { lb: 'Leo', value: C.today, d: change(C.today, C.yesterday), sub: 'jana ' + C.yesterday }) %>
+  <%- include('../partials/kpi', { lb: 'Wiki hii', value: C.week, d: null, sub: 'vifaa tofauti' }) %>
+  <%- include('../partials/kpi', { lb: 'Mwezi huu', value: C.month, d: null, sub: 'vifaa tofauti' }) %>
+  <%- include('../partials/kpi', { lb: 'Hewani sasa', value: C.online, d: null, sub: '<a href="/app">Waone →</a>' }) %>
+</div>
+
+<section class="card">
+  <div class="card-h"><h2>Leo dhidi ya jana</h2><span class="muted">Mapato yaliyojilimbikiza saa kwa saa</span></div>
+  <%- charts.todayVsYesterday({ today: a.hourly.today, yesterday: a.hourly.yesterday, nowHour: a.nowHour }) %>
+</section>
+
+<div class="grid g2">
+  <section class="card">
+    <div class="card-h"><h2>Mapato kwa siku</h2><span class="muted">Siku 30</span></div>
+    <%- charts.dailyBars(a.days, { key: 'amt', label: 'Mapato kwa siku', tone: 'a' }) %>
+  </section>
+  <section class="card">
+    <div class="card-h"><h2>Wateja kwa siku</h2><span class="muted">Siku 30 · vifaa tofauti</span></div>
+    <%- charts.dailyBars(a.days, { key: 'customers', label: 'Wateja kwa siku', fmt: 'int', tone: 'c' }) %>
+  </section>
+</div>
+
+<div class="grid g2">
+  <section class="card">
+    <div class="card-h"><h2>Vifurushi vinavyouza</h2><span class="muted">Mwezi huu</span></div>
+    <%- charts.ranked(a.packages) %>
+  </section>
+  <section class="card">
+    <div class="card-h"><h2>Mapato kwa kifaa</h2><span class="muted">Mwezi huu</span></div>
+    <%- charts.ranked(a.devices) %>
+  </section>
+</div>
+<%- include('../partials/footer') %>

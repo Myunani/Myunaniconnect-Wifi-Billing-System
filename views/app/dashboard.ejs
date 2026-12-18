@@ -1,12 +1,25 @@
 <%- include('../partials/header') %>
 <div class="head"><h1>Habari, <%= user.name.split(' ')[0] %></h1><a class="btn primary" href="/app/vouchers">+ Tengeneza vocha</a></div>
 <% if (newMessages) { %><a class="flash warn msg-alert" href="/app/messages">📩 Una ujumbe <b><%= newMessages %></b> mpya kutoka kwa wateja wenye shida ya kuunganisha. Fungua →</a><% } %>
-<div class="stats">
-  <div class="stat"><span>Mauzo leo</span><b><%= money(today.s) %></b><small><%= today.n %> vocha zimeanza</small></div>
-  <div class="stat"><span>Mauzo mwezi huu</span><b><%= money(month.sales) %></b><small><%= month.vouchers %> vocha</small></div>
-  <div class="stat"><span>Wako hewani</span><b data-live="n"><%= online.n %></b><small data-live="sum">↓ <%= speed(online.down || 0) %> · ↑ <%= speed(online.up || 0) %></small></div>
-  <div class="stat"><span>Vifaa hewani</span><b><%= counts.live %> / <%= counts.devices %></b><small><%= counts.unused %> vocha hazijatumika</small></div>
+<% const R = a.revenue, C = a.customers, pctMobile = R.today ? Math.round(R.today_mobile / R.today * 100) : 0; %>
+<div class="kpis">
+  <%- include('../partials/kpi', { hero: true, lb: 'Mapato leo', value: money(R.today), d: change(R.today, R.yesterday_so_far),
+    sub: 'dhidi ya jana muda huu (' + money(R.yesterday_so_far) + ')',
+    extra: R.today ? '<div class="split" title="Simu ' + pctMobile + '% · Karatasi ' + (100 - pctMobile) + '%"><i style="width:' + pctMobile + '%"></i><i style="width:' + (100 - pctMobile) + '%"></i></div><div class="sub" style="margin-top:6px">Simu <b>' + money(R.today_mobile) + '</b> · Karatasi <b>' + money(R.today - R.today_mobile) + '</b></div>' : '' }) %>
+  <%- include('../partials/kpi', { lb: 'Jana', value: money(R.yesterday), d: null, sub: '<b>' + a.vouchers.yesterday + '</b> vocha · <b>' + C.yesterday + '</b> wateja' }) %>
+  <%- include('../partials/kpi', { lb: 'Wiki hii', value: money(R.week), d: change(R.week, R.prev_week_so_far), sub: 'dhidi ya wiki iliyopita' }) %>
+  <%- include('../partials/kpi', { lb: 'Mwezi huu', value: money(R.month), d: change(R.month, R.prev_month_so_far), sub: 'dhidi ya mwezi uliopita' }) %>
 </div>
+<div class="kpis">
+  <%- include('../partials/kpi', { lb: 'Wateja leo', value: C.today, d: null, sub: 'Wiki <b>' + C.week + '</b> · Mwezi <b>' + C.month + '</b>' }) %>
+  <%- include('../partials/kpi', { lb: 'Wako hewani sasa', value: online.n, live: 'n', d: null, sub: '<span data-live="sum">↓ ' + speed(online.down || 0) + ' · ↑ ' + speed(online.up || 0) + '</span>' }) %>
+  <%- include('../partials/kpi', { lb: 'Vocha leo', value: a.vouchers.today, d: null, sub: '<b>' + counts.unused + '</b> hazijatumika' }) %>
+  <%- include('../partials/kpi', { lb: 'Vifaa hewani', value: counts.live + ' / ' + counts.devices, d: null, sub: '<a href="/app/devices">Angalia vifaa na AP →</a>' }) %>
+</div>
+<section class="card">
+  <div class="card-h"><h2>Leo dhidi ya jana</h2><span class="muted">Mapato yaliyojilimbikiza saa kwa saa · <a href="/app/reports">Takwimu zaidi →</a></span></div>
+  <%- charts.todayVsYesterday({ today: a.hourly.today, yesterday: a.hourly.yesterday, nowHour: a.nowHour }) %>
+</section>
 <% if (user.role === 'owner' && (!counts.devices || !counts.packages)) { %>
 <section class="card">
   <h2>Anza hapa</h2>
@@ -25,7 +38,7 @@
   <div class="scroll"><table>
     <tr><th>Vocha</th><th>Kifurushi</th><th>Kifaa</th><th>MAC</th><th>↓ Download</th><th>↑ Upload</th><th>Data</th><th>Muda uliobaki</th></tr>
     <% sessions.forEach(s => { %>
-    <tr><td><code><%= s.username %></code></td><td><%= s.pkg || '-' %></td><td><%= s.device || '-' %></td><td class="small"><code><%= s.mac || '-' %></code></td>
+    <tr><td><code><%= s.username %></code></td><td><%= s.pkg || '-' %></td><td><%= s.device || '-' %><% if (s.ap_mac) { %><br><span class="small muted">📶 <%= s.ap_name || s.ap_mac %></span><% } %></td><td class="small"><code><%= s.mac || '-' %></code></td>
       <td class="spd"><b><%= s.fresh ? speed(s.rate_down) : '…' %></b><% if (s.pkg_down) { %><small>kikomo <%= s.pkg_down %></small><% } %></td>
       <td class="spd"><b><%= s.fresh ? speed(s.rate_up) : '…' %></b><% if (s.pkg_up) { %><small>kikomo <%= s.pkg_up %></small><% } %></td>
       <td><%= bytes(Number(s.bytes_in) + Number(s.bytes_out)) %></td>

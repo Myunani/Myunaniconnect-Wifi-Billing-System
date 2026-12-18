@@ -17,8 +17,8 @@ const send = (port, pkt) => new Promise((res) => {
   const s = dgram.createSocket('udp4'); const t = setTimeout(() => { s.close(); res(null); }, 1500);
   s.on('message', (m) => { clearTimeout(t); s.close(); res(m); }); s.send(pkt, port, '127.0.0.1');
 });
-const auth = async (d, user, pass, { mac = 'AA:BB:CC:DD:EE:01', nasId = d.code, chap = false, ma = true } = {}) => {
-  const attrs = [[A.USER_NAME, user], [A.CALLING_STATION_ID, mac]];
+const auth = async (d, user, pass, { mac = 'AA:BB:CC:DD:EE:01', nasId = d.code, chap = false, ma = true, extra = [] } = {}) => {
+  const attrs = [[A.USER_NAME, user], [A.CALLING_STATION_ID, mac], ...extra];
   if (nasId) attrs.push([A.NAS_IDENTIFIER, nasId]);
   if (chap) { const id = Buffer.from([7]); const ch = crypto.randomBytes(16);
     attrs.push([A.CHAP_PASSWORD, Buffer.concat([id, crypto.createHash('md5').update(Buffer.concat([id, Buffer.from(pass), ch])).digest()])], [A.CHAP_CHALLENGE, ch]);
@@ -189,4 +189,47 @@ test('muda ukiisha: Reject', async () => {
   await vouchers.housekeeping();
   const { rows: [x] } = await pool.query('SELECT status FROM vouchers WHERE id=$1', [v.id]);
   assert.strictEqual(x.status, 'expired');
+});
+
+test('AP za Omada zinaonekana zenyewe kutoka Called-Station-Id (MikroTik hapana)', async () => {
+  assert.deepStrictEqual(devices.parseCalled('a0-b1-c2-d3-e4-f5:Kivungu WiFi'), { mac: 'A0:B1:C2:D3:E4:F5', ssid: 'Kivungu WiFi' });
+  assert.strictEqual(devices.parseCalled('hotspot1'), null);
+  assert.strictEqual(devices.parseCalled('00-00-00-00-00-00'), null);
+  const v = await vouchers.create(pool, tenant, pkg);
+  const extra = [[A.CALLED_STATION_ID, 'A0-B1-C2-D3-E4-F5:Kivungu WiFi'], [A.NAS_IP, Buffer.from([10, 0, 0, 7])]];
+  assert.strictEqual((await auth(dev2, v.code, v.code, { mac: 'AA:BB:CC:DD:EE:51', extra })).code, CODE.ACCESS_ACCEPT);
+  const v2 = await vouchers.create(pool, tenant, pkg);
+  await auth(dev, v2.code, v2.code, { mac: 'AA:BB:CC:DD:EE:52', extra: [[A.CALLED_STATION_ID, 'B0-B1-C2-D3-E4-F5:x']] });
+  await new Promise((r) => setTimeout(r, 200));
+  const { rows } = await pool.query('SELECT device_id, mac, ssid, ip FROM access_points WHERE tenant_id=$1', [tenant]);
+  assert.deepStrictEqual(rows, [{ device_id: dev2.id, mac: 'A0:B1:C2:D3:E4:F5', ssid: 'Kivungu WiFi', ip: '10.0.0.7' }]);
+});
+
+test('roaming: kifurushi cha eneo moja kinakataliwa eneo lingine', async () => {
+  const g1 = (await pool.query("INSERT INTO roaming_groups (tenant_id, name) VALUES ($1,'Kivungu') RETURNING id", [tenant])).rows[0].id;
+  const g2 = (await pool.query("INSERT INTO roaming_groups (tenant_id, name) VALUES ($1,'Magomeni') RETURNING id", [tenant])).rows[0].id;
+  const pk = (await pool.query('INSERT INTO packages (tenant_id,name,price,minutes,group_id) VALUES ($1,\'Eneo\',500,60,$2) RETURNING id', [tenant, g1])).rows[0].id;
+  await pool.query('UPDATE devices SET group_id=$2 WHERE id=$1', [dev.id, g1]);
+  await pool.query('UPDATE devices SET group_id=$2 WHERE id=$1', [dev2.id, g2]);
+  await devices.reload();
+  const v = await vouchers.create(pool, tenant, pk);
+  assert.strictEqual((await auth(dev2, v.code, v.code, { mac: 'AA:BB:CC:DD:EE:61' })).code, CODE.ACCESS_REJECT);
+  assert.strictEqual((await auth(dev, v.code, v.code, { mac: 'AA:BB:CC:DD:EE:61' })).code, CODE.ACCESS_ACCEPT);
+  const vo = await vouchers.find(tenant, v.code);
+  assert.match(vouchers.problem(vo, 'AA:BB:CC:DD:EE:61', { ...dev2, group_id: g2 }) || '', /Kivungu/);
+  await pool.query('UPDATE devices SET group_id=NULL WHERE tenant_id=$1', [tenant]); await devices.reload();
+});
+
+test('portal: mipangilio inasafishwa na nembo inakaguliwa kwa baiti', () => {
+  const portalcfg = require('../src/portalcfg');
+  const o = portalcfg.normalize({ welcome: '  Karibu\n<b>!</b> ', theme: 'evil', show_pay: '1' }, true);
+  assert.strictEqual(o.welcome, 'Karibu <b>!</b>'); assert.strictEqual(o.theme, 'light');
+  assert.strictEqual(o.show_voucher, false); assert.strictEqual(o.show_help, false);
+  assert.strictEqual(portalcfg.normalize({}, true).show_voucher, true, 'njia ya kuingia haifichwi yote');
+  assert.strictEqual(portalcfg.normalize({}).show_help, true);
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(20)]);
+  assert.strictEqual(portalcfg.logoFromDataUrl('data:image/png;base64,' + png.toString('base64')).type, 'image/png');
+  assert.throws(() => portalcfg.logoFromDataUrl('data:image/png;base64,' + Buffer.from('<svg onload=x>').toString('base64')), /si picha/);
+  assert.throws(() => portalcfg.logoFromDataUrl('data:image/svg+xml;base64,AAAA'), /si sahihi/);
+  assert.throws(() => portalcfg.logoFromDataUrl('data:image/png;base64,' + Buffer.alloc(210 * 1024).toString('base64')), /kubwa/);
 });

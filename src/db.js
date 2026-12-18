@@ -187,6 +187,31 @@ CREATE INDEX IF NOT EXISTS portal_messages_tenant ON portal_messages (tenant_id,
 -- malipo yaliyothibitishwa/kukataliwa kwa mkono na mmiliki (pesa imeonekana kwenye taarifa yake ila jibu la mtoa huduma halikufika)
 ALTER TABLE payments ADD COLUMN IF NOT EXISTS manual_by INTEGER REFERENCES users(id) ON DELETE SET NULL;
 ALTER TABLE payments ADD COLUMN IF NOT EXISTS manual_note TEXT;
+-- Maeneo / roaming groups: vifaa vya eneo moja; kifurushi kinaweza kufungwa kwa eneo (NULL = maeneo yote)
+CREATE TABLE IF NOT EXISTS roaming_groups (
+  id SERIAL PRIMARY KEY,
+  tenant_id INTEGER NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (tenant_id, name)
+);
+ALTER TABLE devices ADD COLUMN IF NOT EXISTS group_id INTEGER REFERENCES roaming_groups(id) ON DELETE SET NULL;
+ALTER TABLE packages ADD COLUMN IF NOT EXISTS group_id INTEGER REFERENCES roaming_groups(id) ON DELETE SET NULL;
+-- AP zinazogunduliwa zenyewe (Omada/Ruijie): kutoka RADIUS (Called-Station-Id = MAC ya AP : SSID) na vigezo vya portal
+CREATE TABLE IF NOT EXISTS access_points (
+  id SERIAL PRIMARY KEY,
+  tenant_id INTEGER NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  device_id INTEGER NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+  mac TEXT NOT NULL,
+  name TEXT,
+  ssid TEXT,
+  ip TEXT,
+  first_seen TIMESTAMPTZ NOT NULL DEFAULT now(),
+  last_seen TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (device_id, mac)
+);
+CREATE INDEX IF NOT EXISTS access_points_tenant ON access_points (tenant_id, last_seen DESC);
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS ap_mac TEXT;
 -- kasi ya sasa ya kila kikao (byte kwa sekunde), kutoka tofauti ya Interim-Update mbili; up = upload ya mteja
 ALTER TABLE sessions ADD COLUMN IF NOT EXISTS rate_up BIGINT;
 ALTER TABLE sessions ADD COLUMN IF NOT EXISTS rate_down BIGINT;
@@ -219,6 +244,11 @@ CREATE TABLE IF NOT EXISTS ai_actions (
   decided_at TIMESTAMPTZ
 );
 CREATE INDEX IF NOT EXISTS ai_actions_thread ON ai_actions (thread_id, id);
+-- Muonekano wa portal unaobadilishwa na mmiliki, na nembo yake
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS portal JSONB NOT NULL DEFAULT '{}';
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS portal_logo BYTEA;
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS portal_logo_type TEXT;
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS portal_logo_at TIMESTAMPTZ;
 `;
 
 async function migrate() {

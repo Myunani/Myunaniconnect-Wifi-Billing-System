@@ -11,6 +11,13 @@ const log = (...a) => { if (process.env.RADIUS_DEBUG) console.log('[radius]', ..
 const S = { listening: [], failed: [], accept: 0, reject: 0, unknown: 0, acct: 0, last_at: null, last_unknown_ip: null };
 const stats = () => ({ ...S, enabled: process.env.RADIUS_ENABLED !== 'false' });
 
+// AP aliyopo mteja: Called-Station-Id (MAC ya AP:SSID), IP ya AP kutoka NAS-IP-Address
+function apOf(p) {
+  const ap = devices.parseCalled(R.str(p, A.CALLED_STATION_ID));
+  if (ap) ap.ip = R.ip(p, A.NAS_IP) || null;
+  return ap;
+}
+
 function rateAttrs(device, v, secondsLeft) {
   const out = [R.attr(A.SESSION_TIMEOUT, secondsLeft), R.attr(A.ACCT_INTERIM_INTERVAL, 60)];
   const up = v.rate_up, down = v.rate_down;
@@ -48,6 +55,7 @@ async function handleAuth(msg, rinfo) {
   });
   if (!d) { S.unknown++; S.last_unknown_ip = rinfo.address; log('haijulikani', rinfo.address, R.str(p, A.NAS_IDENTIFIER)); return null; }
   devices.markRadius(d, rinfo.address);
+  devices.markAp(d, apOf(p));
   S.last_at = new Date().toISOString();
   if (p.code === CODE.STATUS_SERVER) return R.response(p, CODE.ACCESS_ACCEPT, [], d.secret);
 
@@ -69,11 +77,13 @@ async function handleAcct(msg, rinfo) {
   const d = await devices.identify(R.str(p, A.NAS_IDENTIFIER), rinfo.address, (dev) => R.verifyAccounting(p, dev.secret));
   if (!d) { S.unknown++; S.last_unknown_ip = rinfo.address; log('acct haijulikani', rinfo.address); return null; }
   devices.markRadius(d, rinfo.address);
+  const ap = apOf(p);
+  devices.markAp(d, ap);
   S.acct++; S.last_at = new Date().toISOString();
   const g = (o, gw) => (R.u32(p, o) || 0) + (R.u32(p, gw) || 0) * 4294967296;
   await vouchers.account(d, {
     status: R.u32(p, A.ACCT_STATUS_TYPE), sessionId: R.str(p, A.ACCT_SESSION_ID), username: R.str(p, A.USER_NAME),
-    mac: R.str(p, A.CALLING_STATION_ID), ip: R.ip(p, A.FRAMED_IP),
+    mac: R.str(p, A.CALLING_STATION_ID), ip: R.ip(p, A.FRAMED_IP), apMac: ap ? ap.mac : null,
     bytesIn: g(A.ACCT_INPUT_OCTETS, A.ACCT_INPUT_GIGAWORDS), bytesOut: g(A.ACCT_OUTPUT_OCTETS, A.ACCT_OUTPUT_GIGAWORDS),
   });
   return R.response(p, CODE.ACCOUNTING_RESPONSE, [], d.secret);

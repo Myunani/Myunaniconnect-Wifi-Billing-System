@@ -1,0 +1,34 @@
+<%- include('../partials/header') %>
+<div class="head"><div><h1>Hewani sasa</h1><p class="muted small" style="margin:0">Wateja wote walio hewani kwa wapangaji wote. Inasasishwa kila sekunde 30.</p></div></div>
+<div id="online" data-refresh="30">
+<div class="kpis">
+  <%- include('../partials/kpi', { hero: true, lb: 'Wateja hewani', value: tot.n, d: null, sub: 'kwa wapangaji <b>' + tot.tenants + '</b>' }) %>
+  <%- include('../partials/kpi', { lb: 'Kasi sasa', value: '↓ ' + speed(tot.down), d: null, sub: '↑ ' + speed(tot.up) + ' upload' }) %>
+  <%- include('../partials/kpi', { lb: 'AP hewani', value: ap.live + ' / ' + ap.total, d: null, sub: 'Omada na Ruijie' }) %>
+  <%- include('../partials/kpi', { lb: 'Vifaa hewani', value: dv.live + ' / ' + dv.total, d: null, sub: 'router na controller' }) %>
+</div>
+<section class="card">
+  <h2>Kwa mpangaji</h2>
+  <div class="scroll"><table>
+    <tr><th>Mpangaji</th><th class="r">Wateja</th><th class="r">↓ Download</th><th class="r">↑ Upload</th><th class="r">AP hewani</th><th class="r">Vifaa hewani</th></tr>
+    <% byTenant.forEach(t => { %>
+    <tr><td><a href="/admin/tenants/<%= t.id %>"><b><%= t.name %></b></a></td><td class="r"><b><%= t.n %></b></td><td class="r nowrap"><%= speed(t.down) %></td>
+      <td class="r nowrap"><%= speed(t.up) %></td><td class="r"><%= t.aps %></td><td class="r"><%= t.devs %></td></tr>
+    <% }) %>
+  </table></div>
+</section>
+<section class="card">
+  <h2>Wateja (<%= sessions.length %><%= sessions.length >= 300 ? '+' : '' %>)</h2>
+  <% if (!sessions.length) { %><p class="muted">Hakuna mteja hewani sasa hivi.</p><% } else { %>
+  <div class="scroll"><table>
+    <tr><th>Mpangaji</th><th>Kifaa / AP</th><th>Vocha</th><th>MAC</th><th>↓</th><th>↑</th><th>Data</th><th>Tangu</th></tr>
+    <% sessions.forEach(s => { %>
+    <tr><td><%= s.tenant %></td><td><%= s.device || '-' %><% if (s.ap_mac) { %><br><span class="small muted">📶 <%= s.ap_name || s.ap_mac %></span><% } %></td>
+      <td><code><%= s.username || '-' %></code><br><span class="small muted"><%= s.pkg || '' %></span></td><td class="small"><code><%= s.mac || '-' %></code></td>
+      <td class="nowrap"><b><%= s.fresh ? speed(s.rate_down) : '…' %></b></td><td class="nowrap"><%= s.fresh ? speed(s.rate_up) : '…' %></td>
+      <td class="nowrap"><%= bytes(Number(s.bytes_in) + Number(s.bytes_out)) %></td><td class="small nowrap"><%= ago(s.started_at) %></td></tr>
+    <% }) %>
+  </table></div><% } %>
+</section>
+</div>
+<%- include('../partials/footer') %>
