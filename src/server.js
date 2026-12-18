@@ -63,14 +63,23 @@ app.use((err, req, res, next) => {
   res.status(500).render('error', { title: 'Hitilafu', message: 'Kuna hitilafu imetokea. Jaribu tena.' });
 });
 
+// Admin wa kwanza kutoka env (ADMIN_EMAIL + ADMIN_PASSWORD). Kama admin yupo bila barua pepe (toleo la zamani
+// lililoingia kwa simu), anapewa ADMIN_EMAIL ili aingie kwa barua pepe.
 async function bootstrapAdmin() {
-  const phone = util.phone255(process.env.ADMIN_PHONE), pw = process.env.ADMIN_PASSWORD;
-  if (!phone || !pw) return;
-  const { rowCount } = await pool.query("SELECT 1 FROM users WHERE role='admin'");
-  if (rowCount) return;
-  await pool.query("INSERT INTO users (role, name, phone, password_hash) VALUES ('admin', 'Myunani Admin', $1, $2) ON CONFLICT (phone) DO NOTHING",
-    [phone, await bcrypt.hash(pw, 11)]);
-  console.log('Admin wa kwanza ameundwa:', util.nicePhone(phone));
+  const em = util.email(process.env.ADMIN_EMAIL), pw = process.env.ADMIN_PASSWORD;
+  if (!em) return;
+  const { rows: admins } = await pool.query("SELECT id, email FROM users WHERE role='admin' ORDER BY id");
+  if (admins.length) {
+    if (!admins.some((a) => a.email)) {
+      const r = await pool.query('UPDATE users SET email=$2 WHERE id=$1 AND NOT EXISTS (SELECT 1 FROM users WHERE email=$2)', [admins[0].id, em]);
+      if (r.rowCount) console.log('Admin sasa anaingia kwa barua pepe:', em);
+    }
+    return;
+  }
+  if (!pw) return;
+  await pool.query("INSERT INTO users (role, name, email, phone, password_hash) VALUES ('admin', 'Myunani Admin', $1, $2, $3) ON CONFLICT DO NOTHING",
+    [em, util.phone255(process.env.ADMIN_PHONE), await bcrypt.hash(pw, 11)]);
+  console.log('Admin wa kwanza ameundwa:', em);
 }
 
 async function main() {

@@ -21,14 +21,17 @@ Ukurasa wa kifaa unaonyesha hali yake moja kwa moja: ✓ script imewekwa, ✓ ki
 
 ### Pesa
 - Pesa za wateja zinaingia **moja kwa moja kwenye akaunti ya mpangaji** (AzamPay au Selcom yake). Myunani haishiki pesa zao.
-- Kila mwezi mfumo unatengeneza ankara: `asilimia × thamani ya vocha zilizoanza kutumika mwezi huo` (saa za Afrika Mashariki).
-  Admin anaweka alama "Imelipwa" au "Samehe".
+- Kila mpangaji ana **aina yake ya ada**, ambayo admin anachagua:
+  - **Asilimia ya mauzo:** `asilimia × thamani ya vocha zilizoanza kutumika mwezi huo` (saa za Afrika Mashariki);
+  - **Kiasi maalum (fixed):** kiasi kile kile kila mwezi ambao mpangaji alikuwa ameidhinishwa.
+- Ankara zinatengenezwa zenyewe mwanzoni mwa kila mwezi. Admin anaweka alama "Imelipwa" au "Samehe".
 - Mpangaji anayesimamishwa: wateja wake wanakataliwa kuunganishwa mpaka arudishwe.
 
 ### Usalama
 - Kila kifaa kina siri yake ya RADIUS. Siri hizo na funguo za malipo zimefungwa kwa AES-256-GCM (`SEAL_KEY`).
 - RADIUS inakagua Message-Authenticator (kinga ya Blast-RADIUS) na inauweka kwenye kila jibu.
 - Kila swali la mpangaji lina `tenant_id` yake, hivyo hakuna anayeona data za mwingine. Wauzaji (staff) wanaona vocha tu.
+- Watumiaji wote wanaingia kwa **barua pepe** na nenosiri. Kila mmoja anaweza kubadilisha nenosiri lake ("Akaunti yangu"); admin anaweza kumwekea mpangaji nenosiri la muda akisahau.
 - CSRF kwenye fomu zote, vikao vya PostgreSQL, na kikomo cha majaribio ya kuingia.
 
 ## Kusimika kwenye VPS (mara moja)
@@ -39,7 +42,7 @@ Ukurasa wa kifaa unaonyesha hali yake moja kwa moja: ✓ script imewekwa, ✓ ki
    ```bash
    apt-get update && apt-get install -y git
    git clone https://github.com/Myunani/Myunaniconnect-Wifi-Billing-System.git /root/billing-setup
-   DOMAIN=billing.myunaniconnect.or.tz EMAIL=barua@yako ADMIN_PHONE=07XXXXXXXX bash /root/billing-setup/deploy/setup.sh
+   DOMAIN=billing.myunaniconnect.or.tz EMAIL=barua@yako bash /root/billing-setup/deploy/setup.sh
    ```
    Mwishoni script inaonyesha nenosiri la admin **mara moja tu**: liandike mahali salama.
 4. Fungua `https://billing.myunaniconnect.or.tz`, ingia kama admin, na wapangaji wajisajili kupitia `/signup`.
@@ -53,7 +56,7 @@ Kusasisha baadaye: `sudo bash /opt/myunani-billing/deploy/update.sh`. Backup ya 
 
 ```bash
 npm install
-cp .env.example .env    # jaza DATABASE_URL, SESSION_SECRET, ADMIN_PHONE, ADMIN_PASSWORD
+cp .env.example .env    # jaza DATABASE_URL, SESSION_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD
 npm start
 npm test                # RADIUS: PAP, CHAP, MAC, data, kusimamishwa (inahitaji DB ya majaribio, angalia test/radius.test.js)
 ```

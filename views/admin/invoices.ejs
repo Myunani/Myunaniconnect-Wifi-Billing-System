@@ -5,10 +5,10 @@
 <section class="card">
   <% if (!rows.length) { %><p class="muted">Hakuna ankara hapa.</p><% } else { %>
   <div class="scroll"><table>
-    <tr><th>Mpangaji</th><th>Mwezi</th><th class="r">Mauzo</th><th>%</th><th class="r">Ada</th><th></th></tr>
+    <tr><th>Mpangaji</th><th>Mwezi</th><th class="r">Mauzo</th><th>Ada</th><th class="r">Ada</th><th></th></tr>
     <% rows.forEach(i => { %>
     <tr><td><a href="/admin/tenants/<%= i.tenant_id %>"><b><%= i.tenant %></b></a><br><span class="small muted"><%= nicePhone(i.phone) %></span></td><td><%= monthName(i.month) %></td>
-      <td class="r"><%= money(i.sales) %></td><td><%= Number(i.pct) %></td><td class="r"><b><%= money(i.amount) %></b></td>
+      <td class="r"><%= money(i.sales) %></td><td><%= i.mode === 'fixed' ? 'Fixed' : Number(i.pct) + '%' %></td><td class="r"><b><%= money(i.amount) %></b></td>
       <td><% if (i.status === 'due') { %><%- include('_invpay', { i, back: '/admin/invoices' }) %><% } else { %><span class="small muted"><%= i.paid_note || '' %> <%= i.paid_at ? dateOnly(i.paid_at) : '' %></span><% } %></td></tr>
     <% }) %>
   </table></div><% } %>

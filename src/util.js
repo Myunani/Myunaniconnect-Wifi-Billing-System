@@ -61,4 +61,13 @@ function monthName(m) {
   return `${MONTHS[mo]} ${y}`;
 }
 
-module.exports = { TZ, monthName, randomCode, digits, normCode, normMac, int, money, dateTime, dateOnly, ago, duration, bytes, phone255, nicePhone };
+// barua pepe: herufi ndogo, bila nafasi; null kama si sahihi
+function email(v) {
+  const e = String(v || '').trim().toLowerCase();
+  return e.length <= 120 && /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(e) ? e : null;
+}
+
+// Ada ya mpangaji kwa maneno: "10%" au "Tsh 20,000 kwa mwezi"
+const feeLabel = (t) => (t.billing_mode === 'fixed' ? `${money(t.fixed_fee)} kwa mwezi` : `${Number(t.commission_pct)}% ya mauzo`);
+
+module.exports = { TZ, monthName, email, feeLabel, randomCode, digits, normCode, normMac, int, money, dateTime, dateOnly, ago, duration, bytes, phone255, nicePhone };

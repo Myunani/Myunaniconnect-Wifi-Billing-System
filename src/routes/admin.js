@@ -4,7 +4,8 @@ const { pool } = require('../db');
 const { need, flash } = require('../web');
 const invoices = require('../invoices');
 const devices = require('../devices');
-const { int } = require('../util');
+const bcrypt = require('bcryptjs');
+const { int, email: toEmail } = require('../util');
 
 const router = express.Router();
 router.use(need('admin'));
@@ -28,7 +29,7 @@ router.get('/tenants/:id', async (req, res, next) => {
     const id = int(req.params.id);
     const { rows: [t] } = await pool.query('SELECT * FROM tenants WHERE id=$1', [id]);
     if (!t) return res.redirect('/admin');
-    const users = (await pool.query('SELECT id, name, phone, role, active, last_login FROM users WHERE tenant_id=$1 ORDER BY role, name', [id])).rows;
+    const users = (await pool.query('SELECT id, name, email, phone, role, active, last_login FROM users WHERE tenant_id=$1 ORDER BY role, name', [id])).rows;
     const devs = (await pool.query('SELECT * FROM devices WHERE tenant_id=$1 ORDER BY id', [id])).rows;
     const inv = (await pool.query('SELECT * FROM invoices WHERE tenant_id=$1 ORDER BY month DESC LIMIT 24', [id])).rows;
     const month = (await invoices.sales(await invoices.thisMonth(), id))[0];
@@ -39,15 +40,45 @@ router.get('/tenants/:id', async (req, res, next) => {
 router.post('/tenants/:id', async (req, res, next) => {
   try {
     const id = int(req.params.id);
-    const status = ['pending', 'active', 'suspended'].includes(req.body.status) ? req.body.status : null;
-    const pct = Number(req.body.commission_pct);
-    if (!status || !(pct >= 0 && pct <= 100)) { flash(req, 'error', 'Hali au asilimia si sahihi.'); return res.redirect('/admin/tenants/' + id); }
-    await pool.query(`UPDATE tenants SET status=$2, commission_pct=$3, note=$4,
+    const b = req.body;
+    const status = ['pending', 'active', 'suspended'].includes(b.status) ? b.status : null;
+    const mode = b.billing_mode === 'fixed' ? 'fixed' : 'percent';
+    const pct = Number(b.commission_pct), fixed = Number(b.fixed_fee || 0);
+    if (!status || !(pct >= 0 && pct <= 100) || !(Number.isInteger(fixed) && fixed >= 0 && fixed <= 10e6) || (mode === 'fixed' && !fixed)) {
+      flash(req, 'error', mode === 'fixed' && !fixed ? 'Weka kiasi cha ada ya kila mwezi.' : 'Hali, asilimia au kiasi si sahihi.');
+      return res.redirect('/admin/tenants/' + id);
+    }
+    await pool.query(`UPDATE tenants SET status=$2, billing_mode=$3, commission_pct=$4, fixed_fee=$5, note=$6,
       approved_at=CASE WHEN $2='active' THEN COALESCE(approved_at, now()) ELSE approved_at END WHERE id=$1`,
-    [id, status, pct, String(req.body.note || '').trim().slice(0, 500) || null]);
+    [id, status, mode, pct, fixed, String(b.note || '').trim().slice(0, 500) || null]);
     await devices.reload();
     flash(req, 'success', 'Mpangaji amesasishwa.');
     res.redirect('/admin/tenants/' + id);
+  } catch (e) { next(e); }
+});
+
+// Kumsaidia mtumiaji wa mpangaji: barua pepe mpya na/au nenosiri jipya la muda (mf. aliyesahau)
+router.post('/users/:id', async (req, res, next) => {
+  try {
+    const { rows: [u] } = await pool.query("SELECT id, tenant_id FROM users WHERE id=$1 AND role <> 'admin'", [int(req.params.id)]);
+    if (!u) return res.redirect('/admin');
+    const back = '/admin/tenants/' + u.tenant_id;
+    const raw = String(req.body.email || '').trim(), em = toEmail(raw), pw = String(req.body.password || '');
+    if (raw && !em) { flash(req, 'error', 'Barua pepe si sahihi.'); return res.redirect(back); }
+    if (pw && pw.length < 8) { flash(req, 'error', 'Nenosiri liwe na herufi 8 au zaidi.'); return res.redirect(back); }
+    if (!em && !pw) return res.redirect(back);
+    try {
+      if (em) await pool.query('UPDATE users SET email=$2 WHERE id=$1', [u.id, em]);
+    } catch (e) {
+      if (e.code === '23505') { flash(req, 'error', 'Barua pepe hiyo tayari inatumiwa na akaunti nyingine.'); return res.redirect(back); }
+      throw e;
+    }
+    if (pw) {
+      await pool.query('UPDATE users SET password_hash=$2 WHERE id=$1', [u.id, await bcrypt.hash(pw, 11)]);
+      await pool.query("DELETE FROM session WHERE (sess->'user'->>'id')::int = $1", [u.id]);
+    }
+    flash(req, 'success', pw ? 'Imesasishwa. Mpe nenosiri hilo jipya, kisha amwambie alibadilishe kwenye "Akaunti yangu".' : 'Barua pepe imesasishwa.');
+    res.redirect(back);
   } catch (e) { next(e); }
 });
 

@@ -26,4 +26,10 @@
     };
     tick();
   }
+  // chaguo linaloonyesha sehemu husika tu (mf. aina ya ada: asilimia au fixed)
+  document.querySelectorAll('select[data-switch]').forEach(function (sel) {
+    var form = sel.form;
+    var apply = function () { form.querySelectorAll('[data-when]').forEach(function (el) { el.hidden = el.getAttribute('data-when') !== sel.value; }); };
+    sel.addEventListener('change', apply); apply();
+  });
 })();

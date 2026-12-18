@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Kusimika Myunani WiFi Billing kwenye VPS mpya ya Ubuntu (22.04 au 24.04). Endesha kama root:
-#   DOMAIN=billing.myunaniconnect.or.tz EMAIL=wewe@mfano.com ADMIN_PHONE=07XXXXXXXX bash deploy/setup.sh
+#   DOMAIN=billing.myunaniconnect.or.tz EMAIL=wewe@mfano.com bash deploy/setup.sh
+# EMAIL ni ya cheti cha HTTPS na pia ndiyo admin anaingia nayo (au weka ADMIN_EMAIL tofauti).
 # Inaweza kuendeshwa tena bila kuharibu kitu (haibadilishi siri zilizopo).
 set -euo pipefail
 
 DOMAIN="${DOMAIN:?Weka DOMAIN, mf. DOMAIN=billing.myunaniconnect.or.tz}"
 EMAIL="${EMAIL:?Weka EMAIL ya cheti cha HTTPS}"
-ADMIN_PHONE="${ADMIN_PHONE:?Weka ADMIN_PHONE: namba yako ya simu, ndiyo utaingia nayo kama admin}"
+ADMIN_EMAIL="${ADMIN_EMAIL:-$EMAIL}"
+ADMIN_PHONE="${ADMIN_PHONE:-}"
 REPO="${REPO:-https://github.com/Myunani/Myunaniconnect-Wifi-Billing-System.git}"
 BRANCH="${BRANCH:-main}"
 APP_DIR=/opt/myunani-billing
@@ -78,6 +80,7 @@ SESSION_SECRET=$(openssl rand -hex 32)
 SEAL_KEY=$(openssl rand -hex 32)
 RADIUS_HOST=0.0.0.0
 RADIUS_PUBLIC_IP=$PUBLIC_IP
+ADMIN_EMAIL=$ADMIN_EMAIL
 ADMIN_PHONE=$ADMIN_PHONE
 ADMIN_PASSWORD=$ADMIN_PASS
 DEFAULT_COMMISSION_PCT=10
@@ -129,7 +132,7 @@ echo
 echo "================================================================"
 echo " ✅ Myunani WiFi Billing iko tayari: https://$DOMAIN"
 if [ -n "${FIRST_ADMIN_PASS:-}" ]; then
-  echo " Admin: simu=$ADMIN_PHONE  nenosiri=$FIRST_ADMIN_PASS"
+  echo " Admin: barua pepe=$ADMIN_EMAIL  nenosiri=$FIRST_ADMIN_PASS"
   echo " (Liandike sasa mahali salama. Linaonekana mara hii moja tu.)"
 fi
 echo " IP ya RADIUS: $(grep '^RADIUS_PUBLIC_IP=' "$ENV_FILE" | cut -d= -f2)  (kama si sahihi, ibadilishe kwenye $ENV_FILE)"

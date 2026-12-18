@@ -10,6 +10,7 @@
       <input type="hidden" name="_csrf" value="<%= csrf %>">
       <div class="row"><label>Jina la biashara ya WiFi<input name="business" value="<%= b.business || '' %>" maxlength="80" required placeholder="mf. Baraka WiFi"></label></div>
       <div class="row"><label>Jina lako<input name="name" value="<%= b.name || '' %>" maxlength="80" required autocomplete="name"></label></div>
+      <div class="row"><label>Barua pepe (email): utaingia nayo<input name="email" type="email" inputmode="email" value="<%= b.email || '' %>" maxlength="120" required autocomplete="email" placeholder="jina@gmail.com"></label></div>
       <div class="row">
         <label>Namba ya simu<input name="phone" type="tel" inputmode="tel" value="<%= b.phone || '' %>" required autocomplete="tel" placeholder="07XX XXX XXX"></label>
         <label>Mkoa (hiari)<input name="region" value="<%= b.region || '' %>" maxlength="60"></label>

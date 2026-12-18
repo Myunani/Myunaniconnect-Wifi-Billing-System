@@ -9,7 +9,7 @@ const vouchers = require('../vouchers');
 const pay = require('../pay');
 const secret = require('../secret');
 const invoices = require('../invoices');
-const { int, phone255, randomCode } = require('../util');
+const { int, phone255, randomCode, email: toEmail } = require('../util');
 
 const router = express.Router();
 router.use(need('owner', 'staff'));
@@ -196,17 +196,17 @@ router.get('/payments', owner, async (req, res, next) => {
 // ---------- Wauzaji (staff)
 router.get('/staff', owner, async (req, res, next) => {
   try {
-    const rows = (await pool.query('SELECT id, name, phone, role, active, last_login FROM users WHERE tenant_id=$1 ORDER BY role, name', [T(req)])).rows;
+    const rows = (await pool.query('SELECT id, name, email, phone, role, active, last_login FROM users WHERE tenant_id=$1 ORDER BY role, name', [T(req)])).rows;
     res.render('app/staff', { title: 'Wauzaji', rows });
   } catch (e) { next(e); }
 });
 router.post('/staff', owner, async (req, res, next) => {
   try {
-    const name = String(req.body.name || '').trim().slice(0, 60), phone = phone255(req.body.phone), pw = String(req.body.password || '');
-    if (name.length < 2 || !phone || pw.length < 8) { flash(req, 'error', 'Jaza jina, namba sahihi ya simu na nenosiri la herufi 8 au zaidi.'); return res.redirect('/app/staff'); }
-    const r = await pool.query(`INSERT INTO users (tenant_id, role, name, phone, password_hash) VALUES ($1,'staff',$2,$3,$4) ON CONFLICT (phone) DO NOTHING`,
-      [T(req), name, phone, await bcrypt.hash(pw, 11)]);
-    flash(req, r.rowCount ? 'success' : 'error', r.rowCount ? `${name} ameongezwa. Anaingia kwa namba yake na nenosiri ulilompa.` : 'Namba hii tayari ina akaunti.');
+    const name = String(req.body.name || '').trim().slice(0, 60), em = toEmail(req.body.email), pw = String(req.body.password || '');
+    if (name.length < 2 || !em || pw.length < 8) { flash(req, 'error', 'Jaza jina, barua pepe sahihi na nenosiri la herufi 8 au zaidi.'); return res.redirect('/app/staff'); }
+    const r = await pool.query(`INSERT INTO users (tenant_id, role, name, email, password_hash) VALUES ($1,'staff',$2,$3,$4) ON CONFLICT DO NOTHING`,
+      [T(req), name, em, await bcrypt.hash(pw, 11)]);
+    flash(req, r.rowCount ? 'success' : 'error', r.rowCount ? `${name} ameongezwa. Anaingia kwa ${em} na nenosiri ulilompa.` : 'Barua pepe hii tayari ina akaunti.');
     res.redirect('/app/staff');
   } catch (e) { next(e); }
 });

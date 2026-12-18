@@ -1,20 +1,27 @@
 <%- include('../partials/header') %>
-<div class="head"><div><h1><%= t.name %></h1><span class="muted"><%= nicePhone(t.phone) %><%= t.region ? ' · ' + t.region : '' %></span></div><a class="btn" href="/admin">← Wapangaji</a></div>
+<div class="head"><div><h1><%= t.name %></h1><span class="muted"><%= t.email ? t.email + ' · ' : '' %><%= nicePhone(t.phone) %><%= t.region ? ' · ' + t.region : '' %> · Ada: <b><%= feeLabel(t) %></b></span></div><a class="btn" href="/admin">← Wapangaji</a></div>
 <div class="stats">
   <div class="stat"><span>Mauzo mwezi huu</span><b><%= money(month ? month.sales : 0) %></b><small><%= month ? month.vouchers : 0 %> vocha</small></div>
   <div class="stat"><span>Ada mwezi huu</span><b><%= money(month ? month.amount : 0) %></b></div>
   <div class="stat"><span>Malipo ya simu</span><b><%= t.pay_provider === 'none' ? 'Hakuna' : t.pay_provider %></b></div>
 </div>
 <section class="card">
-  <h2>Hali na kamisheni</h2>
+  <h2>Hali na ada</h2>
   <form method="post" action="/admin/tenants/<%= t.id %>">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <div class="row">
       <label>Hali<select name="status">
         <% [['pending','Anasubiri'],['active','Hai (ameidhinishwa)'],['suspended','Amesimamishwa']].forEach(([k, l]) => { %><option value="<%= k %>" <%= t.status === k ? 'selected' : '' %>><%= l %></option><% }) %>
       </select></label>
-      <label>Asilimia ya mauzo (%)<input name="commission_pct" type="number" min="0" max="100" step="0.5" value="<%= Number(t.commission_pct) %>"></label>
+      <label>Aina ya ada<select name="billing_mode" data-switch>
+        <option value="percent" <%= t.billing_mode !== 'fixed' ? 'selected' : '' %>>Asilimia ya mauzo</option>
+        <option value="fixed" <%= t.billing_mode === 'fixed' ? 'selected' : '' %>>Kiasi maalum kila mwezi (fixed)</option>
+      </select></label>
+      <label data-when="percent">Asilimia ya mauzo (%)<input name="commission_pct" type="number" min="0" max="100" step="0.5" value="<%= Number(t.commission_pct) %>"></label>
+      <label data-when="fixed">Kiasi kwa mwezi (Tsh)<input name="fixed_fee" type="number" min="0" step="500" value="<%= t.fixed_fee || '' %>" placeholder="mf. 20000"></label>
     </div>
+    <p class="muted small" data-when="percent">Ada = asilimia hii × thamani ya vocha zilizoanza kutumika ndani ya mwezi.</p>
+    <p class="muted small" data-when="fixed">Ada hii inatozwa kila mwezi ambao mpangaji alikuwa ameidhinishwa, hata kama hakuuza.</p>
     <label>Maelezo (ya ndani)<textarea name="note" rows="2" maxlength="500"><%= t.note || '' %></textarea></label>
     <p><button class="btn primary">Hifadhi</button></p>
   </form>
@@ -22,8 +29,17 @@
 <section class="card">
   <h2>Watumiaji</h2>
   <div class="scroll"><table><% users.forEach(u => { %>
-    <tr><td><b><%= u.name %></b></td><td><%= nicePhone(u.phone) %></td><td><%= u.role === 'owner' ? 'Mmiliki' : 'Muuzaji' %></td><td class="small"><%= u.last_login ? ago(u.last_login) : 'hajaingia' %></td><td><%= u.active ? '' : 'Amezuiwa' %></td></tr>
+    <tr><td><b><%= u.name %></b><br><span class="small muted"><%= u.role === 'owner' ? 'Mmiliki' : 'Muuzaji' %><%= u.phone ? ' · ' + nicePhone(u.phone) : '' %></span></td>
+      <td><%= u.email || '— hana barua pepe —' %></td><td class="small"><%= u.last_login ? ago(u.last_login) : 'hajaingia' %></td><td><%= u.active ? '' : 'Amezuiwa' %></td>
+      <td><details><summary class="btn small">Msaidie</summary>
+        <form method="post" action="/admin/users/<%= u.id %>" style="margin-top:8px;min-width:240px">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <label>Barua pepe mpya (hiari)<input name="email" type="email" placeholder="<%= u.email || 'jina@gmail.com' %>" autocomplete="off"></label>
+          <label style="margin-top:6px">Nenosiri jipya la muda (hiari)<input name="password" type="text" minlength="8" autocomplete="off"></label>
+          <button class="btn small primary" style="margin-top:8px">Hifadhi</button>
+        </form></details></td></tr>
   <% }) %></table></div>
+  <p class="muted small">Mtumiaji akisahau nenosiri: mwekee la muda hapa, mpe kwa simu, kisha alibadilishe kwenye "Akaunti yangu".</p>
 </section>
 <section class="card">
   <h2>Vifaa na uchunguzi</h2>
@@ -58,7 +74,7 @@
   <h2>Ankara</h2>
   <% if (!inv.length) { %><p class="muted">Hakuna ankara.</p><% } else { %>
   <div class="scroll"><table><% inv.forEach(i => { %>
-    <tr><td><%= monthName(i.month) %></td><td class="r"><%= money(i.sales) %></td><td><%= Number(i.pct) %>%</td><td class="r"><b><%= money(i.amount) %></b></td>
+    <tr><td><%= monthName(i.month) %></td><td class="r"><%= money(i.sales) %></td><td><%= i.mode === 'fixed' ? 'Fixed' : Number(i.pct) + '%' %></td><td class="r"><b><%= money(i.amount) %></b></td>
       <td><span class="pill <%= i.status === 'paid' ? 'good' : i.status === 'due' ? 'warn' : '' %>"><%= i.status %></span><%= i.paid_note ? ' ' + i.paid_note : '' %></td>
       <td><% if (i.status === 'due') { %><%- include('_invpay', { i, back: '/admin/tenants/' + t.id }) %><% } %></td></tr>
   <% }) %></table></div><% } %>

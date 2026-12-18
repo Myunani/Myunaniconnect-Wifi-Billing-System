@@ -8,11 +8,11 @@
     <% if (typeof error !== 'undefined') { %><div class="flash error"><%= error %></div><% } %>
     <form method="post" action="/login">
       <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="next" value="<%= next %>">
-      <div class="row"><label>Namba ya simu<input name="phone" type="tel" inputmode="tel" autocomplete="username" value="<%= phone %>" required></label></div>
+      <div class="row"><label>Barua pepe (email)<input name="email" type="email" inputmode="email" autocomplete="username" value="<%= email %>" required autofocus></label></div>
       <div class="row"><label>Nenosiri<input name="password" type="password" autocomplete="current-password" required></label></div>
       <button class="btn primary big" style="width:100%">Ingia</button>
     </form>
-    <p class="muted small">Huna akaunti? <a href="/signup">Jisajili</a></p>
+    <p class="muted small">Huna akaunti? <a href="/signup">Jisajili</a> · Umesahau nenosiri? Wasiliana na <%= brand %>.</p>
   </div>
 </div>
 </body>

@@ -33,7 +33,8 @@ CREATE TABLE IF NOT EXISTS users (
   tenant_id INTEGER REFERENCES tenants(id) ON DELETE CASCADE,
   role TEXT NOT NULL CHECK (role IN ('admin','owner','staff')),
   name TEXT NOT NULL,
-  phone TEXT NOT NULL UNIQUE,
+  email TEXT,
+  phone TEXT UNIQUE,
   password_hash TEXT NOT NULL,
   active BOOLEAN NOT NULL DEFAULT TRUE,
   last_login TIMESTAMPTZ,
@@ -155,6 +156,20 @@ CREATE TABLE IF NOT EXISTS invoices (
 );
 
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+
+-- Mabadiliko ya baadaye (yanaendeshwa kila mara; hayaharibu data iliyopo)
+-- 1) Kuingia kwa barua pepe
+ALTER TABLE users ADD COLUMN IF NOT EXISTS email TEXT;
+ALTER TABLE users ALTER COLUMN phone DROP NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS users_email_key ON users (email);
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS email TEXT;
+-- 2) Aina ya ada kwa kila mpangaji: asilimia ya mauzo au kiasi maalum kila mwezi
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS billing_mode TEXT NOT NULL DEFAULT 'percent';
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS fixed_fee INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE invoices ADD COLUMN IF NOT EXISTS mode TEXT NOT NULL DEFAULT 'percent';
+DO $$ BEGIN
+  ALTER TABLE tenants ADD CONSTRAINT tenants_billing_mode CHECK (billing_mode IN ('percent','fixed') AND fixed_fee >= 0);
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 `;
 
 async function migrate() {
