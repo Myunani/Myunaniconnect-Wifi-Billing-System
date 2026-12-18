@@ -125,13 +125,46 @@ async function start(t, { phone, network, packageId, deviceId }) {
 }
 
 // Matokeo ya malipo: vocha inatolewa mara moja tu
+const TIMEOUT = 'Muda umeisha', REJECTED = 'Imekataliwa na mmiliki';
+
+// Mmiliki anathibitisha (au kukataa) malipo kwa mkono: mf. pesa imeingia kwenye akaunti yake lakini jibu la AzamPay/Selcom halikufika.
+// Kuthibitisha kunatoa vocha mara moja tu (FOR UPDATE + voucher_id IS NULL) na kunahitaji namba ya muamala kama ushahidi.
+class PayError extends Error {}
+async function manual({ tenantId, paymentId, userId, approve, note }) {
+  note = String(note || '').replace(/\s+/g, ' ').trim().slice(0, 100);
+  if (approve && note.length < 4) throw new PayError('Weka namba ya muamala (kutoka SMS au taarifa ya AzamPay/Selcom) kuthibitisha kuwa pesa imeingia.');
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows: [p] } = await client.query('SELECT * FROM payments WHERE id=$1 AND tenant_id=$2 FOR UPDATE', [paymentId, tenantId]);
+    if (!p) throw new PayError('Malipo hayo hayapo.');
+    if (p.status === 'paid' || p.voucher_id) throw new PayError('Malipo haya yameshathibitishwa.');
+    let voucher = null;
+    if (approve) {
+      voucher = await vouchers.create(client, p.tenant_id, p.package_id, { source: 'payment', userId });
+      await client.query(`UPDATE payments SET status='paid', paid_at=now(), voucher_id=$2, manual_by=$3, manual_note=$4, error=NULL,
+        provider_ref=COALESCE(provider_ref, $4) WHERE id=$1`, [p.id, voucher.id, userId, note]);
+    } else {
+      if (p.status !== 'pending') throw new PayError('Malipo yanayosubiri tu ndiyo yanakataliwa.');
+      await client.query("UPDATE payments SET status='failed', error=$2, manual_by=$3, manual_note=$4 WHERE id=$1", [p.id, REJECTED, userId, note || null]);
+    }
+    await client.query('COMMIT');
+    return { payment: p, voucher };
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw e;
+  } finally { client.release(); }
+}
+
 async function complete({ reference, success, amount, pending, receipt }) {
   if (!reference || pending) return;
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
     const { rows: [p] } = await client.query('SELECT * FROM payments WHERE reference=$1 FOR UPDATE', [reference]);
-    if (!p || p.status !== 'pending') { await client.query('ROLLBACK'); return; }
+    // jibu la "imefaulu" likichelewa baada ya muda kuisha (au mmiliki kukataa), mteja bado anapata vocha yake
+    const late = p && p.status === 'failed' && !p.voucher_id && success && [TIMEOUT, REJECTED].includes(p.error);
+    if (!p || (p.status !== 'pending' && !late)) { await client.query('ROLLBACK'); return; }
     let ok = !!success, err = null;
     if (ok && amount !== undefined && !Number.isNaN(amount) && amount < p.amount) { ok = false; err = `Kiasi ${amount} < ${p.amount}`; }
     if (!ok) await client.query("UPDATE payments SET status='failed', error=COALESCE($2,error) WHERE id=$1", [p.id, err]);
@@ -153,9 +186,9 @@ async function pollPending() {
   for (const r of rows) {
     try { await complete({ reference: r.reference, ...(await selcom.checkStatus(r, config(r), r.reference)) }); } catch (e) { console.error('[poll]', e.message); }
   }
-  await pool.query("UPDATE payments SET status='failed', error='Muda umeisha' WHERE status='pending' AND created_at < now()-interval '30 minutes'");
+  await pool.query("UPDATE payments SET status='failed', error=$1 WHERE status='pending' AND created_at < now()-interval '30 minutes'", [TIMEOUT]);
 }
 
 const safeEq = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && x.length > 0 && crypto.timingSafeEqual(x, y); };
 
-module.exports = { providers, active, config, start, complete, pollPending, safeEq, isProd };
+module.exports = { providers, active, config, start, complete, manual, PayError, TIMEOUT, REJECTED, pollPending, safeEq, isProd };

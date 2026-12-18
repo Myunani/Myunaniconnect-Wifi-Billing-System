@@ -140,6 +140,47 @@ test('kasi ya download/upload inahesabiwa kutoka Interim-Update', async () => {
   r = await row(); assert.strictEqual(r.rate_down, null); assert.strictEqual(r.rate_at, null);
 });
 
+test('malipo: kuthibitisha/kukataa kwa mkono, na jibu linalochelewa', async () => {
+  const pay = require('../src/pay');
+  const owner = (await pool.query("INSERT INTO users (role,name,email,tenant_id,password_hash) VALUES ('owner','O','o@x.tz',$1,'x') RETURNING id", [tenant])).rows[0].id;
+  const mk = async (ref, status = 'pending', error = null) => (await pool.query(`INSERT INTO payments (tenant_id,reference,phone,amount,package_id,provider,status,error)
+    VALUES ($1,$2,'255754111222',500,$3,'azampay',$4,$5) RETURNING id`, [tenant, ref, pkg, status, error])).rows[0].id;
+  const row = async (id) => (await pool.query('SELECT p.*, v.code, v.source FROM payments p LEFT JOIN vouchers v ON v.id=p.voucher_id WHERE p.id=$1', [id])).rows[0];
+  // thibitisha bila namba ya muamala: inakataliwa
+  const a = await mk('MBTESTAAAAAAAAAA');
+  await assert.rejects(pay.manual({ tenantId: tenant, paymentId: a, userId: owner, approve: true, note: '' }), /namba ya muamala/);
+  // mpangaji mwingine hawezi
+  const other = (await pool.query("INSERT INTO tenants (name, phone, status, callback_key) VALUES ('X','255700000009','active','k2') RETURNING id")).rows[0].id;
+  await assert.rejects(pay.manual({ tenantId: other, paymentId: a, userId: owner, approve: true, note: 'QLT7XK2P9' }), /hayapo/);
+  // thibitisha: vocha moja, mara moja tu (hata ikiitwa mara mbili kwa pamoja)
+  const res = await Promise.allSettled([1, 2].map(() => pay.manual({ tenantId: tenant, paymentId: a, userId: owner, approve: true, note: 'QLT7XK2P9' })));
+  assert.strictEqual(res.filter((r) => r.status === 'fulfilled').length, 1);
+  let r = await row(a);
+  assert.strictEqual(r.status, 'paid'); assert.ok(r.code); assert.strictEqual(r.source, 'payment'); assert.strictEqual(r.manual_note, 'QLT7XK2P9');
+  // jibu la mtoa huduma likifika baadaye: hakuna vocha ya pili
+  await pay.complete({ reference: 'MBTESTAAAAAAAAAA', success: true, amount: 500 });
+  assert.strictEqual((await pool.query("SELECT count(*)::int n FROM payments WHERE reference='MBTESTAAAAAAAAAA' AND voucher_id IS NOT NULL")).rows[0].n, 1);
+  assert.strictEqual((await row(a)).code, r.code);
+  // kukataa: pending tu; failed iliyosababishwa na kiasi kidogo haiokolewi na jibu la baadaye
+  const b = await mk('MBTESTBBBBBBBBBB');
+  await pay.manual({ tenantId: tenant, paymentId: b, userId: owner, approve: false });
+  r = await row(b); assert.strictEqual(r.status, 'failed'); assert.strictEqual(r.error, pay.REJECTED);
+  await assert.rejects(pay.manual({ tenantId: tenant, paymentId: b, userId: owner, approve: false }), /yanayosubiri tu/);
+  // ...lakini jibu la "imefaulu" likichelewa baada ya kukataliwa au muda kuisha, mteja anapata vocha
+  await pay.complete({ reference: 'MBTESTBBBBBBBBBB', success: true, amount: 500 });
+  r = await row(b); assert.strictEqual(r.status, 'paid'); assert.ok(r.code);
+  const c = await mk('MBTESTCCCCCCCCCC', 'failed', pay.TIMEOUT);
+  await pay.complete({ reference: 'MBTESTCCCCCCCCCC', success: true, amount: 500 });
+  assert.strictEqual((await row(c)).status, 'paid');
+  const d = await mk('MBTESTDDDDDDDDDD', 'failed', 'Kiasi 100 < 500');
+  await pay.complete({ reference: 'MBTESTDDDDDDDDDD', success: true, amount: 500 });
+  assert.strictEqual((await row(d)).status, 'failed');
+  // failed (muda umeisha) inaweza kuthibitishwa kwa mkono
+  const e = await mk('MBTESTEEEEEEEEEE', 'failed', pay.TIMEOUT);
+  await pay.manual({ tenantId: tenant, paymentId: e, userId: owner, approve: true, note: 'SMS-1234' });
+  assert.strictEqual((await row(e)).status, 'paid');
+});
+
 test('muda ukiisha: Reject', async () => {
   const v = await vouchers.create(pool, tenant, pkg);
   await auth(dev, v.code, v.code);

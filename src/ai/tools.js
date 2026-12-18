@@ -235,6 +235,47 @@ tool('list_payments', {
   },
 });
 
+async function paymentFor(ctx, reference) {
+  const ref = String(reference || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const { rows: [p] } = await pool.query(`SELECT p.*, k.name pkg FROM payments p JOIN packages k ON k.id=p.package_id
+    WHERE p.tenant_id=$1 AND p.reference=$2`, [ctx.tenantId, ref]);
+  if (!p) fail('Malipo hayo hayapo (angalia kumbukumbu, mf. MB...). Tumia list_payments.');
+  if (p.status === 'paid' || p.voucher_id) fail('Malipo haya yameshathibitishwa.');
+  return p;
+}
+tool('approve_payment', {
+  roles: ['owner'], write: true,
+  description: 'Thibitisha kwa mkono malipo yanayosubiri (pending) au yaliyoshindikana (failed) baada ya mmiliki kuona pesa kwenye akaunti yake ya AzamPay/Selcom. ' +
+    'Inahitaji namba ya muamala kutoka kwa mmiliki (usiibuni). Inatoa vocha ya mteja (inaonyeshwa kwa mmiliki tu).',
+  schema: obj({ reference: P.str('kumbukumbu ya malipo, mf. MB...'), transaction_id: P.str('namba ya muamala aliyoiona mmiliki (SMS/AzamPay/Selcom)') }, ['reference', 'transaction_id']),
+  async prepare(ctx, i) {
+    const p = await paymentFor(ctx, i.reference);
+    const note = str(i.transaction_id, 100);
+    if (note.length < 4) fail('Muulize mmiliki namba ya muamala kutoka SMS au taarifa ya AzamPay/Selcom.');
+    return { input: { id: p.id, note }, summary: `Thibitisha malipo ${p.reference}: ${U.money(p.amount)} kutoka ${maskPhone(p.phone)} (${p.pkg}), ` +
+      `muamala ${note}. Mteja atapewa vocha mpya. Hakikisha pesa imeingia kwenye akaunti yako kwanza.` };
+  },
+  async execute(ctx, n) {
+    const r = await pay.manual({ tenantId: ctx.tenantId, paymentId: n.id, userId: ctx.user.id, approve: true, note: n.note }).catch((e) => fail(e.message));
+    return { message: `Malipo ${r.payment.reference} yamethibitishwa na vocha imetolewa (imeonyeshwa kwa mmiliki tu).`,
+      reveal: `Vocha ya mteja ${U.nicePhone(r.payment.phone)}: ${r.voucher.code}  (mtumie kwa SMS/WhatsApp)`, link: '/app/payments?status=paid' };
+  },
+});
+tool('reject_payment', {
+  roles: ['owner'], write: true,
+  description: 'Kataa malipo yanayosubiri (pending) ambayo mmiliki amehakikisha pesa haikuingia. Mteja hapati vocha.',
+  schema: obj({ reference: P.str('kumbukumbu ya malipo, mf. MB...') }, ['reference']),
+  async prepare(ctx, i) {
+    const p = await paymentFor(ctx, i.reference);
+    if (p.status !== 'pending') fail('Malipo yanayosubiri tu ndiyo yanakataliwa.');
+    return { input: { id: p.id }, summary: `Kataa malipo ${p.reference}: ${U.money(p.amount)} kutoka ${maskPhone(p.phone)} (${p.pkg}). Mteja hatapata vocha.` };
+  },
+  async execute(ctx, n) {
+    const r = await pay.manual({ tenantId: ctx.tenantId, paymentId: n.id, userId: ctx.user.id, approve: false }).catch((e) => fail(e.message));
+    return { message: `Malipo ${r.payment.reference} yamekataliwa.`, link: '/app/payments?status=failed' };
+  },
+});
+
 tool('sales_report', {
   roles: ['owner', 'admin'],
   description: 'Ripoti ya mauzo ya siku N zilizopita: kila siku, kwa kifurushi, kwa kifaa, malipo ya simu dhidi ya vocha za mkono. Admin anaweza kuacha tenant_id kuona wapangaji wote.',

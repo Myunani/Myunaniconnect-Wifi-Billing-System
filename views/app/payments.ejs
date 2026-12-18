@@ -1,14 +1,40 @@
 <%- include('../partials/header') %>
 <div class="head"><h1>Malipo ya simu</h1></div>
+<div class="tabs">
+  <a href="/app/payments" class="<%= !st ? 'on' : '' %>">Yote</a>
+  <a href="/app/payments?status=pending" class="<%= st === 'pending' ? 'on' : '' %>">Yanasubiri<% if (c.pending) { %> <span class="nav-count"><%= c.pending %></span><% } %></a>
+  <a href="/app/payments?status=failed" class="<%= st === 'failed' ? 'on' : '' %>">Yameshindikana<% if (c.failed) { %> <small class="muted">(<%= c.failed %> wiki hii)</small><% } %></a>
+  <a href="/app/payments?status=paid" class="<%= st === 'paid' ? 'on' : '' %>">Yamelipwa</a>
+</div>
 <section class="card">
   <p class="muted small">Pesa za wateja zinaingia moja kwa moja kwenye akaunti yako ya AzamPay au Selcom. <%= brand %> haishiki pesa zako.</p>
-  <% if (!rows.length) { %><p class="muted">Bado hakuna malipo.</p><% } else { %>
+  <p class="small manual-hint">💡 Mteja akisema amelipa lakini malipo yanaonyesha <b>Inasubiri</b> au <b>Imeshindikana</b>: angalia kwanza kwenye akaunti yako ya AzamPay/Selcom
+    (au SMS ya muamala). Pesa ikiwa imeingia, bonyeza <b>Thibitisha</b> na uweke namba ya muamala: mfumo unatoa vocha ya mteja mara moja.</p>
+  <% if (!rows.length) { %><p class="muted">Hakuna malipo hapa.</p><% } else { %>
   <div class="scroll"><table>
-    <tr><th>Muda</th><th>Simu</th><th>Kifurushi</th><th class="r">Kiasi</th><th>Hali</th><th>Vocha</th><th>Kumbukumbu</th></tr>
-    <% rows.forEach(p => { %>
-    <tr><td class="small nowrap"><%= dateTime(p.created_at) %></td><td><%= nicePhone(p.phone) %></td><td><%= p.pkg %></td><td class="r"><%= money(p.amount) %></td>
-      <td><span class="pill <%= p.status === 'paid' ? 'good' : p.status === 'failed' ? 'bad' : 'warn' %>"><%= { paid: 'Imelipwa', failed: 'Imeshindikana', pending: 'Inasubiri' }[p.status] %></span><% if (p.error) { %><br><span class="small muted"><%= p.error %></span><% } %></td>
-      <td><code><%= p.code || '-' %></code></td><td class="small"><code><%= p.reference %></code></td></tr>
+    <tr><th>Muda</th><th>Simu</th><th>Kifurushi</th><th class="r">Kiasi</th><th>Hali</th><th>Vocha</th><th>Kumbukumbu</th><th></th></tr>
+    <% rows.forEach(p => { const canFix = p.status !== 'paid' && !p.voucher_id; %>
+    <tr><td class="small nowrap"><%= dateTime(p.created_at) %></td><td class="nowrap"><%= nicePhone(p.phone) %></td><td><%= p.pkg %></td><td class="r nowrap"><%= money(p.amount) %></td>
+      <td><span class="pill <%= p.status === 'paid' ? 'good' : p.status === 'failed' ? 'bad' : 'warn' %>"><%= { paid: 'Imelipwa', failed: 'Imeshindikana', pending: 'Inasubiri' }[p.status] %></span>
+        <% if (p.error) { %><br><span class="small muted"><%= p.error %></span><% } %>
+        <% if (p.manual_by) { %><br><span class="small muted">Kwa mkono: <%= (p.manual_name || '').split(' ')[0] %><%= p.manual_note ? ' · ' + p.manual_note : '' %></span><% } %></td>
+      <td><code><%= p.code || '-' %></code></td><td class="small"><code><%= p.reference %></code></td>
+      <td><% if (canFix) { %>
+        <details class="pay-fix">
+          <summary class="btn small"><%= p.status === 'pending' ? 'Thibitisha / Kataa' : 'Thibitisha' %></summary>
+          <form method="post" action="/app/payments/<%= p.id %>/approve" data-confirm="Thibitisha malipo ya <%= money(p.amount) %> kutoka <%= nicePhone(p.phone) %>? Mteja atapewa vocha ya <%= p.pkg %>.">
+            <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="st" value="<%= st || '' %>">
+            <label class="small">Namba ya muamala (kutoka SMS/AzamPay/Selcom)
+              <input name="note" required minlength="4" maxlength="100" placeholder="mf. QLT7XK2P9"></label>
+            <button class="btn small primary">✓ Pesa imeingia, thibitisha</button>
+          </form>
+          <% if (p.status === 'pending') { %>
+          <form method="post" action="/app/payments/<%= p.id %>/reject" data-confirm="Kataa malipo haya? Mteja hatapata vocha.">
+            <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="st" value="<%= st || '' %>">
+            <button class="btn small">✕ Kataa</button>
+          </form><% } %>
+        </details>
+      <% } %></td></tr>
     <% }) %>
   </table></div><% } %>
 </section>

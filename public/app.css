@@ -129,3 +129,9 @@ td.spd small { display: block; color: var(--muted, #6b7280); font-size: .75rem; 
 .msg-actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
 .nav-count { display:inline-block; min-width:20px; padding:1px 6px; margin-left:6px; border-radius:99px; background:#F59E0B; color:#2B1206; font-size:12px; font-weight:800; text-align:center; }
 .msg-alert { display:block; text-decoration:none; }
+/* malipo: kuthibitisha kwa mkono */
+.manual-hint { background:#FFF7E6; border-radius:10px; padding:10px 12px; }
+.pay-fix summary { list-style:none; cursor:pointer; white-space:nowrap; } .pay-fix summary::-webkit-details-marker { display:none; }
+.pay-fix[open] { min-width:240px; }
+.pay-fix form { margin-top:8px; display:grid; gap:6px; }
+.pay-fix input { width:100%; box-sizing:border-box; margin-top:4px; }

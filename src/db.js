@@ -184,6 +184,9 @@ CREATE TABLE IF NOT EXISTS portal_messages (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS portal_messages_tenant ON portal_messages (tenant_id, status, created_at DESC);
+-- malipo yaliyothibitishwa/kukataliwa kwa mkono na mmiliki (pesa imeonekana kwenye taarifa yake ila jibu la mtoa huduma halikufika)
+ALTER TABLE payments ADD COLUMN IF NOT EXISTS manual_by INTEGER REFERENCES users(id) ON DELETE SET NULL;
+ALTER TABLE payments ADD COLUMN IF NOT EXISTS manual_note TEXT;
 -- kasi ya sasa ya kila kikao (byte kwa sekunde), kutoka tofauti ya Interim-Update mbili; up = upload ya mteja
 ALTER TABLE sessions ADD COLUMN IF NOT EXISTS rate_up BIGINT;
 ALTER TABLE sessions ADD COLUMN IF NOT EXISTS rate_down BIGINT;

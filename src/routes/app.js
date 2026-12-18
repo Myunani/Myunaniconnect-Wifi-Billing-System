@@ -9,7 +9,7 @@ const vouchers = require('../vouchers');
 const pay = require('../pay');
 const secret = require('../secret');
 const invoices = require('../invoices');
-const { int, phone255, randomCode, email: toEmail } = require('../util');
+const { int, phone255, nicePhone, randomCode, email: toEmail } = require('../util');
 
 const router = express.Router();
 router.use(need('owner', 'staff'));
@@ -212,10 +212,30 @@ router.post('/messages/:id/done', async (req, res, next) => {
 
 router.get('/payments', owner, async (req, res, next) => {
   try {
-    const rows = (await pool.query(`SELECT p.*, k.name pkg, v.code FROM payments p JOIN packages k ON k.id=p.package_id
-      LEFT JOIN vouchers v ON v.id=p.voucher_id WHERE p.tenant_id=$1 ORDER BY p.id DESC LIMIT 300`, [T(req)])).rows;
-    res.render('app/payments', { title: 'Malipo ya simu', rows });
+    const st = ['pending', 'failed', 'paid'].includes(req.query.status) ? req.query.status : null;
+    const rows = (await pool.query(`SELECT p.*, k.name pkg, v.code, u.name manual_name FROM payments p JOIN packages k ON k.id=p.package_id
+      LEFT JOIN vouchers v ON v.id=p.voucher_id LEFT JOIN users u ON u.id=p.manual_by
+      WHERE p.tenant_id=$1 AND ($2::text IS NULL OR p.status=$2) ORDER BY p.id DESC LIMIT 300`, [T(req), st])).rows;
+    const { rows: [c] } = await pool.query(`SELECT count(*) FILTER (WHERE status='pending')::int pending,
+      count(*) FILTER (WHERE status='failed' AND created_at > now() - interval '7 days')::int failed FROM payments WHERE tenant_id=$1`, [T(req)]);
+    res.render('app/payments', { title: 'Malipo ya simu', rows, st, c });
   } catch (e) { next(e); }
+});
+// Thibitisha/kataa kwa mkono: mmiliki ameona (au hajaona) pesa kwenye akaunti yake ya AzamPay/Selcom
+router.post('/payments/:id/:action', owner, async (req, res, next) => {
+  if (!['approve', 'reject'].includes(req.params.action)) return next();
+  const back = `/app/payments${['pending', 'failed'].includes(req.body.st) ? '?status=' + req.body.st : ''}`;
+  try {
+    const approve = req.params.action === 'approve';
+    const r = await pay.manual({ tenantId: T(req), paymentId: int(req.params.id), userId: req.session.user.id, approve, note: req.body.note });
+    flash(req, 'success', approve
+      ? `Malipo ${r.payment.reference} yamethibitishwa. Vocha ya mteja: ${r.voucher.code}. Mtumie kwa SMS/WhatsApp (${nicePhone(r.payment.phone)}).`
+      : `Malipo ${r.payment.reference} yamekataliwa.`);
+    res.redirect(back);
+  } catch (e) {
+    if (e instanceof pay.PayError) { flash(req, 'error', e.message); return res.redirect(back); }
+    next(e);
+  }
 });
 
 // ---------- Wauzaji (staff)

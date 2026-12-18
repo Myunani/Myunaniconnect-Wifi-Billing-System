@@ -66,6 +66,10 @@ aidhinishwe. "suspended" = wateja wake hawawezi kuingia kabisa.
 Mmiliki anaweka funguo za AzamPay au Selcom kwenye /app/settings (funguo zinafungiwa kwa usimbaji fiche) na kuweka callback URL
 inayoonyeshwa hapo kwa mtoa huduma wake. Malipo yaliyosubiri zaidi ya dakika 30 yanakuwa "failed". Malipo yakishindikana mara
 kwa mara: funguo si sahihi, akaunti ya AzamPay bado iko sandbox, au callback URL haijawekwa.
+Mteja akisema amelipa lakini malipo ni "pending" au "failed": mmiliki aangalie kwanza akaunti yake ya AzamPay/Selcom au SMS ya
+muamala. Pesa ikiwa imeingia, athibitishe kwa mkono (kitufe "Thibitisha" kwenye /app/payments, au zana approve_payment) kwa namba
+ya muamala: vocha inatolewa mara moja tu. Usibuni namba ya muamala; muulize mmiliki. Pesa haikuingia: reject_payment (pending tu).
+Jibu la mtoa huduma likichelewa baada ya "Muda umeisha" au kukataliwa, mfumo bado unatoa vocha (mara moja tu).
 
 ## Kurasa muhimu
 /app (dashibodi), /app/devices, /app/devices/<id> (hatua za kuunganisha + secret), /app/packages, /app/vouchers,
