@@ -1,0 +1,44 @@
+<%- include('../partials/header') %>
+<div class="head"><h1>Vocha</h1></div>
+<section class="card">
+  <h2>Tengeneza vocha za kuuza</h2>
+  <% if (!packages.length) { %><p class="muted">Kwanza weka kifurushi<% if (user.role === 'owner') { %> kwenye <a href="/app/packages">Vifurushi</a><% } %>.</p><% } else { %>
+  <form method="post" action="/app/vouchers">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <div class="row">
+      <label>Kifurushi<select name="package_id"><% packages.forEach(p => { %><option value="<%= p.id %>"><%= p.name %>: <%= money(p.price) %></option><% }) %></select></label>
+      <label>Idadi<input name="count" type="number" min="1" max="500" value="10"></label>
+    </div>
+    <button class="btn primary">Tengeneza na chapisha</button>
+  </form><% } %>
+  <% if (batches.length) { %>
+  <h3 style="margin-top:16px">Makundi ya karibuni</h3>
+  <div class="scroll"><table><% batches.forEach(b => { %>
+    <tr><td><code><%= b.batch %></code></td><td><%= b.pkg %></td><td><%= b.n %> vocha</td><td class="muted"><%= dateTime(b.at) %></td><td><a class="btn small" href="/app/vouchers/print?batch=<%= b.batch %>">Chapisha</a></td></tr>
+  <% }) %></table></div><% } %>
+</section>
+<section class="card">
+  <div class="head">
+    <nav class="tabs">
+      <a href="/app/vouchers" class="<%= !st ? 'on' : '' %>">Zote</a>
+      <% [['unused','Hazijatumika'],['active','Zinatumika'],['expired','Zimeisha'],['void','Zimefutwa']].forEach(([k, l]) => { %><a href="/app/vouchers?status=<%= k %>" class="<%= st === k ? 'on' : '' %>"><%= l %></a><% }) %>
+    </nav>
+    <form method="get" action="/app/vouchers" style="display:flex;gap:6px">
+      <% if (st) { %><input type="hidden" name="status" value="<%= st %>"><% } %>
+      <input name="q" value="<%= q %>" placeholder="Tafuta vocha" style="margin:0"><button class="btn">Tafuta</button>
+    </form>
+  </div>
+  <% if (!rows.length) { %><p class="muted">Hakuna vocha.</p><% } else { %>
+  <div class="scroll"><table>
+    <tr><th>Vocha</th><th>Kifurushi</th><th class="r">Bei</th><th>Hali</th><th>Chanzo</th><th>Kifaa</th><th>Inaisha</th><th></th></tr>
+    <% const S = { unused: ['', 'Haijatumika'], active: ['good', 'Inatumika'], expired: ['warn', 'Imeisha'], void: ['bad', 'Imefutwa'] };
+       rows.forEach(v => { %>
+    <tr><td><code><b><%= v.code %></b></code></td><td><%= v.pkg %></td><td class="r"><%= money(v.price) %></td>
+      <td><span class="pill <%= S[v.status][0] %>"><%= S[v.status][1] %></span></td>
+      <td class="small"><%= v.source === 'payment' ? 'Simu' : 'Karatasi' %></td><td class="small"><%= v.device || '-' %></td>
+      <td class="small nowrap"><%= v.expires_at ? dateTime(v.expires_at) : '-' %></td>
+      <td><% if (v.status === 'unused' && user.role === 'owner') { %><form class="inline" method="post" action="/app/vouchers/<%= v.id %>/void" data-confirm="Futa vocha <%= v.code %>?"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn small danger">Futa</button></form><% } %></td></tr>
+    <% }) %>
+  </table></div><% } %>
+</section>
+<%- include('../partials/footer') %>

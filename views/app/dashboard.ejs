@@ -1,0 +1,31 @@
+<%- include('../partials/header') %>
+<div class="head"><h1>Habari, <%= user.name.split(' ')[0] %></h1><a class="btn primary" href="/app/vouchers">+ Tengeneza vocha</a></div>
+<div class="stats">
+  <div class="stat"><span>Mauzo leo</span><b><%= money(today.s) %></b><small><%= today.n %> vocha zimeanza</small></div>
+  <div class="stat"><span>Mauzo mwezi huu</span><b><%= money(month.sales) %></b><small><%= month.vouchers %> vocha</small></div>
+  <div class="stat"><span>Wako hewani</span><b><%= online.n %></b><small>wateja sasa hivi</small></div>
+  <div class="stat"><span>Vifaa hewani</span><b><%= counts.live %> / <%= counts.devices %></b><small><%= counts.unused %> vocha hazijatumika</small></div>
+</div>
+<% if (user.role === 'owner' && (!counts.devices || !counts.packages)) { %>
+<section class="card">
+  <h2>Anza hapa</h2>
+  <ol class="steps">
+    <li><b>Ongeza kifaa</b> (MikroTik, Omada au Ruijie). <% if (counts.devices) { %><span class="pill good">✓ Tayari</span><% } else { %><a href="/app/devices/new">Ongeza sasa →</a><% } %></li>
+    <li><b>Weka vifurushi</b> (mf. Saa 1 = TSh 500). <% if (counts.packages) { %><span class="pill good">✓ Tayari</span><% } else { %><a href="/app/packages">Weka sasa →</a><% } %></li>
+    <li><b>Weka malipo ya simu</b> (AzamPay au Selcom) ili wateja walipie wenyewe, au uza vocha za karatasi. <a href="/app/settings">Mipangilio →</a></li>
+  </ol>
+</section>
+<% } %>
+<section class="card">
+  <h2>Wateja walio hewani</h2>
+  <% if (!sessions.length) { %><p class="muted">Hakuna mteja aliyeunganishwa sasa hivi.</p><% } else { %>
+  <div class="scroll"><table>
+    <tr><th>Vocha</th><th>Kifurushi</th><th>Kifaa</th><th>MAC</th><th>Data</th><th>Muda uliobaki</th></tr>
+    <% sessions.forEach(s => { %>
+    <tr><td><code><%= s.username %></code></td><td><%= s.pkg || '-' %></td><td><%= s.device || '-' %></td><td class="small"><code><%= s.mac || '-' %></code></td>
+      <td><%= bytes(Number(s.bytes_in) + Number(s.bytes_out)) %></td>
+      <td><%= s.expires_at ? duration(Math.max(0, Math.round((new Date(s.expires_at) - Date.now()) / 60000))) : '-' %></td></tr>
+    <% }) %>
+  </table></div><% } %>
+</section>
+<%- include('../partials/footer') %>

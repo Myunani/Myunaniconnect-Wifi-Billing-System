@@ -1,0 +1,18 @@
+<%- include('../partials/header') %>
+<div class="head"><h1>Vifaa</h1><a class="btn primary" href="/app/devices/new">+ Ongeza kifaa</a></div>
+<% if (!rows.length) { %>
+<section class="card"><p>Bado hujaongeza kifaa. <a href="/app/devices/new">Ongeza MikroTik, Omada au Ruijie</a>: inachukua dakika chache.</p></section>
+<% } else { %>
+<section class="card"><div class="scroll"><table>
+  <tr><th>Jina</th><th>Aina</th><th>Mahali</th><th>Hali</th><th>Mara ya mwisho</th><th></th></tr>
+  <% rows.forEach(d => { const live = d.radius_seen_at && Date.now() - new Date(d.radius_seen_at) < 15 * 60e3; %>
+  <tr>
+    <td><b><%= d.name %></b><br><code class="small muted"><%= d.code %></code></td><td><%= LABEL[d.vendor] %></td><td><%= d.location || '-' %></td>
+    <td><% if (!d.radius_seen_at) { %><span class="pill warn">Haijaunganishwa</span><% } else if (live) { %><span class="pill good">Hewani</span><% } else { %><span class="pill">Kimya</span><% } %></td>
+    <td><%= d.radius_seen_at ? ago(d.radius_seen_at) : '-' %></td>
+    <td><a class="btn small" href="/app/devices/<%= d.id %>"><%= d.radius_seen_at ? 'Fungua' : 'Maelekezo' %></a></td>
+  </tr>
+  <% }) %>
+</table></div></section>
+<% } %>
+<%- include('../partials/footer') %>

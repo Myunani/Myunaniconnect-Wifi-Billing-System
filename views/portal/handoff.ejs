@@ -1,0 +1,30 @@
+<%- include('_head', { pageTitle: 'Inakuunganisha…' }) %>
+<body class="wf">
+<main class="wf-main">
+  <section class="wf-card wf-done" <% if (redirect) { %>data-go="<%= redirect %>"<% } %>>
+    <div class="wf-ok" aria-hidden="true">✓</div>
+    <% if (manual) { %>
+      <h1>Vocha yako iko tayari</h1>
+      <p class="wf-voucher"><small>Vocha</small><b><%= code %></b></p>
+      <ol class="wf-steps">
+        <li>Unganisha simu kwenye WiFi ya <%= d.tenant_name %>.</li>
+        <li>Ukurasa wa WiFi ukifunguka, weka vocha hii.</li>
+      </ol>
+    <% } else { %>
+      <h1>Inakuunganisha…</h1>
+      <p>Kifurushi: <b><%= voucher.package_name %></b> (<%= duration(voucher.minutes) %>)</p>
+      <p class="wf-voucher"><small>Vocha yako (ihifadhi ukihitaji kuunganisha tena)</small><b><%= code %></b></p>
+      <% if (form) { %>
+      <form id="wf-login" method="<%= form.method %>" action="<%= form.action %>" data-auto>
+        <% Object.entries(form.fields).forEach(([k, v]) => { %><input type="hidden" name="<%= k %>" value="<%= v %>"><% }) %>
+        <button class="wf-btn">Endelea</button>
+      </form>
+      <% } else { %>
+      <a class="wf-btn" href="<%= redirect %>">Endelea</a>
+      <% } %>
+    <% } %>
+    <p><a href="/p/<%= d.code %>" class="wf-muted">Rudi mwanzo</a></p>
+  </section>
+</main>
+</body>
+</html>

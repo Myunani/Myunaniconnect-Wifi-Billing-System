@@ -1,0 +1,19 @@
+<%- include('../partials/head') %>
+<body>
+<div class="pub auth">
+  <header class="pub-nav"><a class="brand" href="/"><img src="/logo.webp" alt="" width="48" height="43"><b><%= brand %> · WiFi Billing</b></a></header>
+  <div class="card">
+    <h1>Ingia</h1>
+    <% if (flash) { %><div class="flash <%= flash.type %>"><%= flash.text %></div><% } %>
+    <% if (typeof error !== 'undefined') { %><div class="flash error"><%= error %></div><% } %>
+    <form method="post" action="/login">
+      <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="next" value="<%= next %>">
+      <div class="row"><label>Namba ya simu<input name="phone" type="tel" inputmode="tel" autocomplete="username" value="<%= phone %>" required></label></div>
+      <div class="row"><label>Nenosiri<input name="password" type="password" autocomplete="current-password" required></label></div>
+      <button class="btn primary big" style="width:100%">Ingia</button>
+    </form>
+    <p class="muted small">Huna akaunti? <a href="/signup">Jisajili</a></p>
+  </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,6 @@
+<form class="inline" method="post" action="/admin/invoices/<%= i.id %>" style="display:flex;gap:4px">
+  <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="back" value="<%= back %>">
+  <input name="note" placeholder="Kumbukumbu (mf. M-Pesa ref)" style="margin:0;min-width:140px">
+  <button class="btn small primary" name="status" value="paid">Imelipwa</button>
+  <button class="btn small" name="status" value="waived">Samehe</button>
+</form>

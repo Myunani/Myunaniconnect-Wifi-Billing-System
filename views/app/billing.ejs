@@ -1,0 +1,23 @@
+<%- include('../partials/header') %>
+<div class="head"><h1>Ada ya <%= brand %></h1></div>
+<div class="stats">
+  <div class="stat"><span>Mauzo mwezi huu</span><b><%= money(month.sales) %></b><small><%= month.vouchers %> vocha zimeanza</small></div>
+  <div class="stat"><span>Asilimia</span><b><%= Number(month.pct) %>%</b><small>ya mauzo</small></div>
+  <div class="stat"><span>Ada inayokua</span><b><%= money(month.amount) %></b><small>ankara mwanzoni mwa mwezi ujao</small></div>
+</div>
+<section class="card">
+  <p>Unalipa <b><%= Number(month.pct) %>%</b> ya thamani ya vocha zilizoanza kutumika (mauzo halisi) kila mwezi. Hakuna ada ya kuanza wala ya kila kifaa.</p>
+  <% if (payInfo) { %><p><b>Jinsi ya kulipa:</b> <%= payInfo %></p><% } %>
+</section>
+<section class="card">
+  <h2>Ankara</h2>
+  <% if (!rows.length) { %><p class="muted">Bado hakuna ankara.</p><% } else { %>
+  <div class="scroll"><table>
+    <tr><th>Mwezi</th><th class="r">Mauzo</th><th>Vocha</th><th>%</th><th class="r">Ada</th><th>Hali</th></tr>
+    <% rows.forEach(i => { %>
+    <tr><td><%= monthName(i.month) %></td><td class="r"><%= money(i.sales) %></td><td><%= i.vouchers %></td><td><%= Number(i.pct) %></td><td class="r"><b><%= money(i.amount) %></b></td>
+      <td><span class="pill <%= i.status === 'paid' ? 'good' : i.status === 'due' ? 'warn' : '' %>"><%= { due: 'Haijalipwa', paid: 'Imelipwa', waived: 'Imesamehewa' }[i.status] %></span></td></tr>
+    <% }) %>
+  </table></div><% } %>
+</section>
+<%- include('../partials/footer') %>

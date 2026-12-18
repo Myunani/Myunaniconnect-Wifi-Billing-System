@@ -1,0 +1,66 @@
+<%- include('../partials/header') %>
+<div class="head"><div><h1><%= t.name %></h1><span class="muted"><%= nicePhone(t.phone) %><%= t.region ? ' · ' + t.region : '' %></span></div><a class="btn" href="/admin">← Wapangaji</a></div>
+<div class="stats">
+  <div class="stat"><span>Mauzo mwezi huu</span><b><%= money(month ? month.sales : 0) %></b><small><%= month ? month.vouchers : 0 %> vocha</small></div>
+  <div class="stat"><span>Ada mwezi huu</span><b><%= money(month ? month.amount : 0) %></b></div>
+  <div class="stat"><span>Malipo ya simu</span><b><%= t.pay_provider === 'none' ? 'Hakuna' : t.pay_provider %></b></div>
+</div>
+<section class="card">
+  <h2>Hali na kamisheni</h2>
+  <form method="post" action="/admin/tenants/<%= t.id %>">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <div class="row">
+      <label>Hali<select name="status">
+        <% [['pending','Anasubiri'],['active','Hai (ameidhinishwa)'],['suspended','Amesimamishwa']].forEach(([k, l]) => { %><option value="<%= k %>" <%= t.status === k ? 'selected' : '' %>><%= l %></option><% }) %>
+      </select></label>
+      <label>Asilimia ya mauzo (%)<input name="commission_pct" type="number" min="0" max="100" step="0.5" value="<%= Number(t.commission_pct) %>"></label>
+    </div>
+    <label>Maelezo (ya ndani)<textarea name="note" rows="2" maxlength="500"><%= t.note || '' %></textarea></label>
+    <p><button class="btn primary">Hifadhi</button></p>
+  </form>
+</section>
+<section class="card">
+  <h2>Watumiaji</h2>
+  <div class="scroll"><table><% users.forEach(u => { %>
+    <tr><td><b><%= u.name %></b></td><td><%= nicePhone(u.phone) %></td><td><%= u.role === 'owner' ? 'Mmiliki' : 'Muuzaji' %></td><td class="small"><%= u.last_login ? ago(u.last_login) : 'hajaingia' %></td><td><%= u.active ? '' : 'Amezuiwa' %></td></tr>
+  <% }) %></table></div>
+</section>
+<section class="card">
+  <h2>Vifaa na uchunguzi</h2>
+  <% if (!devs.length) { %><p class="muted">Hakuna kifaa.</p><% } %>
+  <% devs.forEach(d => { const o = d.options || {}; %>
+  <details class="card" id="d<%= d.id %>">
+    <summary><b><%= d.name %></b> · <%= LABEL[d.vendor] %> · <code><%= d.code %></code> ·
+      RADIUS: <%= d.radius_seen_at ? ago(d.radius_seen_at) : 'bado' %> · Portal: <%= d.portal_seen_at ? ago(d.portal_seen_at) : 'bado' %><%= d.last_ip ? ' · IP ' + d.last_ip : '' %></summary>
+    <% if (o.routeros) { %><p class="small">RouterOS: <%= o.routeros %></p><% } %>
+    <h3 style="margin-top:12px">Vigezo vya mwisho kutoka kwenye kifaa (portal)</h3>
+    <% if (d.last_portal_query) { %><div class="copy"><code><%= JSON.stringify(d.last_portal_query, null, 2) %></code></div><% } else { %><p class="muted small">Mteja bado hajafungua portal kupitia kifaa hiki.</p><% } %>
+    <h3 style="margin-top:12px">Mipangilio ya login (ikiwa kifaa kinatumia majina tofauti)</h3>
+    <p class="muted small">Acha wazi kutumia chaguo-msingi la <%= LABEL[d.vendor] %>. Kwenye URL unaweza kutumia {key} kutoka vigezo vya juu, mf. <code>http://{gw_address}:{gw_port}/login</code>.</p>
+    <form method="post" action="/admin/devices/<%= d.id %>/options">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <div class="row">
+        <label>Login URL<input name="loginUrl" value="<%= o.loginUrl || '' %>"></label>
+        <label>Host ya login inayoruhusiwa<input name="loginHost" value="<%= o.loginHost || '' %>" placeholder="mf. portal.ruijienetworks.com"></label>
+      </div>
+      <div class="row">
+        <label>Sehemu ya jina<input name="userField" value="<%= o.userField || '' %>" placeholder="username"></label>
+        <label>Sehemu ya nenosiri<input name="passField" value="<%= o.passField || '' %>" placeholder="password"></label>
+        <label>Njia<select name="method"><option value="">Chaguo-msingi</option><option value="get" <%= o.method === 'get' ? 'selected' : '' %>>GET</option><option value="post" <%= o.method === 'post' ? 'selected' : '' %>>POST</option></select></label>
+        <label>Pitisha vigezo vyote<select name="passthrough"><option value="1">Ndiyo</option><option value="0" <%= o.passthrough === false ? 'selected' : '' %>>Hapana</option></select></label>
+      </div>
+      <button class="btn">Hifadhi mipangilio ya kifaa</button>
+    </form>
+  </details>
+  <% }) %>
+</section>
+<section class="card">
+  <h2>Ankara</h2>
+  <% if (!inv.length) { %><p class="muted">Hakuna ankara.</p><% } else { %>
+  <div class="scroll"><table><% inv.forEach(i => { %>
+    <tr><td><%= monthName(i.month) %></td><td class="r"><%= money(i.sales) %></td><td><%= Number(i.pct) %>%</td><td class="r"><b><%= money(i.amount) %></b></td>
+      <td><span class="pill <%= i.status === 'paid' ? 'good' : i.status === 'due' ? 'warn' : '' %>"><%= i.status %></span><%= i.paid_note ? ' ' + i.paid_note : '' %></td>
+      <td><% if (i.status === 'due') { %><%- include('_invpay', { i, back: '/admin/tenants/' + t.id }) %><% } %></td></tr>
+  <% }) %></table></div><% } %>
+</section>
+<%- include('../partials/footer') %>

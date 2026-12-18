@@ -1,0 +1,9 @@
+<%- include('../partials/header') %>
+<div class="head noprint"><h1>Chapisha vocha</h1><span><a class="btn" href="/app/vouchers">← Vocha</a> <button type="button" class="btn primary" data-print>🖨 Chapisha</button></span></div>
+<% if (!rows.length) { %><p class="muted">Kundi hili halina vocha.</p><% } else { %>
+<div class="tickets">
+  <% rows.forEach(v => { %>
+  <div class="ticket"><small><%= (typeof tenant !== 'undefined' && tenant) ? tenant.name : brand %> · WiFi</small><b><%= v.code %></b><small><%= v.pkg %> · <%= money(v.price) %></small><small>Unganisha WiFi, andika vocha hii</small></div>
+  <% }) %>
+</div><% } %>
+<%- include('../partials/footer') %>

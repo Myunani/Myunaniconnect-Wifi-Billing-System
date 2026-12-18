@@ -1,0 +1,18 @@
+<%- include('../partials/header') %>
+<div class="head"><h1>Ongeza kifaa</h1><a class="btn" href="/app/devices">← Vifaa</a></div>
+<form method="post" action="/app/devices" class="card">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <h2>1. Kifaa chako ni cha aina gani?</h2>
+  <div class="vendors">
+    <label class="vendor"><input type="radio" name="vendor" value="mikrotik" <%= vendor !== 'omada' && vendor !== 'ruijie' ? 'checked' : '' %>><span class="logo">MIKROTIK</span><b>MikroTik</b><small>hAP, hEX, RB, CCR (RouterOS 7). Kubandika mstari mmoja tu.</small></label>
+    <label class="vendor"><input type="radio" name="vendor" value="omada" <%= vendor === 'omada' ? 'checked' : '' %>><span class="logo">TP-LINK</span><b>Omada</b><small>Controller, OC200/OC300 au Omada Cloud.</small></label>
+    <label class="vendor"><input type="radio" name="vendor" value="ruijie" <%= vendor === 'ruijie' ? 'checked' : '' %>><span class="logo">RUIJIE</span><b>Ruijie / Reyee</b><small>Ruijie Cloud au gateway ya Reyee (EG).</small></label>
+  </div>
+  <h2 style="margin-top:20px">2. Kipe jina</h2>
+  <div class="row">
+    <label>Jina<input name="name" maxlength="60" required placeholder="mf. Hotspot ya Stendi"></label>
+    <label>Mahali (hiari)<input name="location" maxlength="80" placeholder="mf. Kivungu"></label>
+  </div>
+  <button class="btn primary big">Endelea</button>
+</form>
+<%- include('../partials/footer') %>

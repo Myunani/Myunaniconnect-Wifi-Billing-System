@@ -1,0 +1,74 @@
+<%- include('../partials/header') %>
+<% const portal = base + '/p/' + d.code; let n = 0;
+   const C = (val, label) => { n++; %><dt><%= label %></dt><dd id="c<%= n %>"><%= val %></dd><dd><button type="button" class="btn small" data-copy="c<%= n %>">Nakili</button></dd><% }; %>
+<div class="head">
+  <div><h1><%= d.name %></h1><span class="muted"><%= LABEL[d.vendor] %><%= d.location ? ' · ' + d.location : '' %> · <code><%= d.code %></code></span></div>
+  <a class="btn" href="/app/devices">← Vifaa vyote</a>
+</div>
+
+<section class="card">
+  <h2>Hali ya kifaa</h2>
+  <div class="status" data-status="/app/devices/<%= d.id %>/status">
+    <% if (d.vendor === 'mikrotik') { %><div class="st" data-k="script"><i></i>Script imewekwa kwenye MikroTik</div><% } %>
+    <div class="st" data-k="radius"><i></i>Kifaa kimeongea na seva ya <%= brand %></div>
+    <div class="st" data-k="portal"><i></i>Mteja wa kwanza amefungua ukurasa wa WiFi</div>
+    <div class="flash success" data-done hidden>🎉 Kifaa kiko tayari! Wateja wanaweza kununua na kuunganishwa.</div>
+  </div>
+  <p class="muted small">Ukurasa huu unajisasisha wenyewe. Hatua ya mwisho inakamilika ukiunganisha simu kwenye WiFi.</p>
+</section>
+
+<section class="card">
+  <h2>Jinsi ya kuunganisha</h2>
+  <% if (d.vendor === 'mikrotik') { %>
+  <ol class="steps">
+    <li><b>Fungua Terminal ya MikroTik</b><br><span class="muted">Winbox au WebFig → <b>New Terminal</b>. Router iwe na RouterOS 7, intaneti, na hotspot iliyokwisha wekwa (IP → Hotspot).</span></li>
+    <li><b>Bandika mstari huu, kisha bonyeza Enter</b>
+      <div class="copy"><code id="cmd" class="wrap"><%= command %></code><button type="button" class="btn primary" data-copy="cmd">Nakili</button></div>
+      <span class="muted small">Unaweka RADIUS, ukurasa wa login na ruhusa ya kufungua portal kabla ya kulipa. Ukurasa wa login wa zamani unabadilishwa.</span></li>
+    <li><b>Subiri neno "TAYARI"</b><br><span class="muted">Kisha unganisha simu kwenye WiFi: ukurasa wa kununua utafunguka.</span></li>
+  </ol>
+  <% } else if (d.vendor === 'omada') { %>
+  <ol class="steps">
+    <li><b>Fungua Omada Controller</b> (au Omada Cloud) → chagua site → <b>Settings → Authentication → Portal → Create New Portal</b>.</li>
+    <li><b>SSID & Network:</b> chagua WiFi ya hotspot. <b>Authentication Type:</b> <i>RADIUS Server</i>.</li>
+    <li><b>RADIUS Profile → Create New:</b> jaza thamani za chini (Authentication na Accounting). Weka <b>NAS ID</b> = <code><%= d.code %></code>.</li>
+    <li><b>Portal Customization:</b> chagua <i>External Web Portal</i>, URL = Portal URL ya chini.</li>
+    <li><b>Access Control → Pre-Authentication Access:</b> washa, ongeza URL <code><%= host %></code> na IP <code><%= radiusIp %></code>. Bonyeza <b>Apply</b>.</li>
+  </ol>
+  <% } else { %>
+  <ol class="steps">
+    <li><b>Fungua Ruijie Cloud</b> (au ukurasa wa gateway ya Reyee) → <b>Authentication → Captive Portal</b> → ongeza portal mpya.</li>
+    <li><b>Aina ya portal:</b> <i>External / Third-party portal</i>, URL = Portal URL ya chini.</li>
+    <li><b>Authentication server:</b> <i>RADIUS</i>. Jaza IP, port 1812 (auth) na 1813 (accounting), na Shared secret ya chini. Kama kuna sehemu ya NAS-ID, weka <code><%= d.code %></code>.</li>
+    <li><b>Whitelist / Walled garden:</b> ongeza <code><%= host %></code> na IP <code><%= radiusIp %></code>.</li>
+    <li>Iweke kwenye SSID ya hotspot, kisha <b>Save / Deliver config</b>.</li>
+  </ol>
+  <% } %>
+  <h3>Thamani za kujaza</h3>
+  <dl class="kv">
+    <% C(radiusIp, 'RADIUS server IP') %>
+    <% C(process.env.RADIUS_AUTH_PORT || '1812', 'Authentication port') %>
+    <% C(process.env.RADIUS_ACCT_PORT || '1813', 'Accounting port') %>
+    <% C(d.secret, 'RADIUS secret') %>
+    <% C(d.code, 'NAS ID') %>
+    <% C(portal, 'Portal URL') %>
+    <% C(host, 'Walled garden') %>
+  </dl>
+  <p class="muted small">Siri (RADIUS secret) ni ya kifaa hiki tu. Usiitume kwa mtu yeyote.</p>
+</section>
+
+<section class="card">
+  <h2>Badilisha</h2>
+  <form method="post" action="/app/devices/<%= d.id %>">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <div class="row">
+      <label>Jina<input name="name" value="<%= d.name %>" maxlength="60" required></label>
+      <label>Mahali<input name="location" value="<%= d.location || '' %>" maxlength="80"></label>
+    </div>
+    <button class="btn primary">Hifadhi</button>
+  </form>
+  <form method="post" action="/app/devices/<%= d.id %>/delete" data-confirm="Ondoa kifaa hiki? Wateja wake hawataweza kuunganishwa." style="margin-top:12px">
+    <input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn danger">Ondoa kifaa</button>
+  </form>
+</section>
+<%- include('../partials/footer') %>

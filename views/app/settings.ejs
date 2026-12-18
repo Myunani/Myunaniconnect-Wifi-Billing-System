@@ -1,0 +1,42 @@
+<%- include('../partials/header') %>
+<div class="head"><h1>Mipangilio</h1></div>
+<form method="post" action="/app/settings">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <section class="card">
+    <h2>Biashara na ukurasa wa WiFi</h2>
+    <div class="row">
+      <label>Jina la biashara<input name="name" value="<%= tenant.name %>" required maxlength="80"></label>
+      <label>Simu ya msaada (inaonekana kwa wateja)<input name="support_phone" value="<%= tenant.support_phone ? '0' + tenant.support_phone.slice(3) : '' %>" inputmode="tel"></label>
+    </div>
+    <div class="row">
+      <label>Kichwa cha ukurasa wa WiFi<input name="portal_title" value="<%= tenant.portal_title || '' %>" maxlength="60" placeholder="<%= tenant.name %> WiFi"></label>
+      <label>Rangi<input name="portal_color" type="color" value="<%= tenant.portal_color || '#E8620F' %>"></label>
+    </div>
+  </section>
+  <section class="card">
+    <h2>Malipo ya simu (M-Pesa, Tigo Pesa, Airtel Money, HaloPesa)</h2>
+    <p class="muted small">Weka funguo za akaunti yako mwenyewe. Pesa zinaingia kwako moja kwa moja. Funguo zinahifadhiwa kwa usimbaji fiche; kisanduku ukikiacha wazi, funguo ya zamani inabaki.</p>
+    <label>Mtoa huduma<select name="pay_provider" id="payp">
+      <option value="none" <%= tenant.pay_provider === 'none' ? 'selected' : '' %>>Hakuna (vocha za karatasi tu)</option>
+      <% Object.entries(providers).forEach(([k, p]) => { if (k === 'mock' && isProd) return; %><option value="<%= k %>" <%= tenant.pay_provider === k ? 'selected' : '' %>><%= p.label %></option><% }) %>
+    </select></label>
+    <% Object.entries(providers).forEach(([k, p]) => { if (!p.fields.length) return; %>
+    <fieldset class="card" style="margin-top:12px">
+      <legend><b><%= p.label %></b> <% if (tenant.pay_provider === k) { %><span class="pill good">Inatumika</span><% } %></legend>
+      <div class="row"><% p.fields.forEach(([f, l]) => { %>
+        <label><%= l %><input name="pay_<%= f %>" autocomplete="off" placeholder="<%= tenant.pay_provider === k && cfg[f] ? cfg[f] : '' %>"></label>
+      <% }) %></div>
+      <% if (k === 'azampay') { %><label class="check"><input type="checkbox" name="pay_live" value="1" <%= tenant.pay_provider === k && cfg.live ? 'checked' : '' %>> Live (ondoa alama kwa majaribio / sandbox)</label><% } %>
+      <div class="small muted">URL ya callback (iweke kwenye akaunti yako ya <%= p.label %>):</div>
+      <div class="copy"><code id="cb-<%= k %>"><%= callback(k) %></code><button type="button" class="btn small" data-copy="cb-<%= k %>">Nakili</button></div>
+    </fieldset>
+    <% }) %>
+  </section>
+  <button class="btn primary big">Hifadhi mipangilio</button>
+</form>
+<section class="card" style="margin-top:16px">
+  <h3>Ufunguo wa callback</h3>
+  <p class="muted small">Badilisha kama unadhani URL ya callback imevuja. Baadaye sasisha URL kwa mtoa huduma wako.</p>
+  <form method="post" action="/app/settings/rotate-key" data-confirm="Badilisha ufunguo? URL ya zamani itaacha kufanya kazi."><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn danger">Badilisha ufunguo</button></form>
+</section>
+<%- include('../partials/footer') %>

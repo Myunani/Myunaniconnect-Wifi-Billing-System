@@ -1,0 +1,27 @@
+<%- include('../partials/head') %>
+<body>
+<div class="pub auth">
+  <header class="pub-nav"><a class="brand" href="/"><img src="/logo.webp" alt="" width="48" height="43"><b><%= brand %> · WiFi Billing</b></a></header>
+  <div class="card">
+    <h1>Fungua akaunti</h1>
+    <p class="muted">Kwa wamiliki wa WiFi hotspot.</p>
+    <% if (typeof error !== 'undefined') { %><div class="flash error"><%= error %></div><% } %>
+    <form method="post" action="/signup">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <div class="row"><label>Jina la biashara ya WiFi<input name="business" value="<%= b.business || '' %>" maxlength="80" required placeholder="mf. Baraka WiFi"></label></div>
+      <div class="row"><label>Jina lako<input name="name" value="<%= b.name || '' %>" maxlength="80" required autocomplete="name"></label></div>
+      <div class="row">
+        <label>Namba ya simu<input name="phone" type="tel" inputmode="tel" value="<%= b.phone || '' %>" required autocomplete="tel" placeholder="07XX XXX XXX"></label>
+        <label>Mkoa (hiari)<input name="region" value="<%= b.region || '' %>" maxlength="60"></label>
+      </div>
+      <div class="row">
+        <label>Nenosiri<input name="password" type="password" minlength="8" required autocomplete="new-password"></label>
+        <label>Rudia nenosiri<input name="password2" type="password" minlength="8" required autocomplete="new-password"></label>
+      </div>
+      <button class="btn primary big" style="width:100%">Fungua akaunti</button>
+    </form>
+    <p class="muted small">Una akaunti? <a href="/login">Ingia</a></p>
+  </div>
+</div>
+</body>
+</html>

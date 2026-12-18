@@ -1,0 +1,15 @@
+<%- include('../partials/header') %>
+<div class="head"><h1>Malipo ya simu</h1></div>
+<section class="card">
+  <p class="muted small">Pesa za wateja zinaingia moja kwa moja kwenye akaunti yako ya AzamPay au Selcom. <%= brand %> haishiki pesa zako.</p>
+  <% if (!rows.length) { %><p class="muted">Bado hakuna malipo.</p><% } else { %>
+  <div class="scroll"><table>
+    <tr><th>Muda</th><th>Simu</th><th>Kifurushi</th><th class="r">Kiasi</th><th>Hali</th><th>Vocha</th><th>Kumbukumbu</th></tr>
+    <% rows.forEach(p => { %>
+    <tr><td class="small nowrap"><%= dateTime(p.created_at) %></td><td><%= nicePhone(p.phone) %></td><td><%= p.pkg %></td><td class="r"><%= money(p.amount) %></td>
+      <td><span class="pill <%= p.status === 'paid' ? 'good' : p.status === 'failed' ? 'bad' : 'warn' %>"><%= { paid: 'Imelipwa', failed: 'Imeshindikana', pending: 'Inasubiri' }[p.status] %></span><% if (p.error) { %><br><span class="small muted"><%= p.error %></span><% } %></td>
+      <td><code><%= p.code || '-' %></code></td><td class="small"><code><%= p.reference %></code></td></tr>
+    <% }) %>
+  </table></div><% } %>
+</section>
+<%- include('../partials/footer') %>

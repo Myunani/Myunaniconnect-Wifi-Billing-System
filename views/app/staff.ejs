@@ -1,0 +1,24 @@
+<%- include('../partials/header') %>
+<div class="head"><h1>Wauzaji</h1></div>
+<section class="card">
+  <h2>Ongeza muuzaji</h2>
+  <p class="muted small">Muuzaji anaweza kutengeneza na kuchapisha vocha tu. Hawezi kuona mipangilio, malipo wala vifaa.</p>
+  <form method="post" action="/app/staff">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <div class="row">
+      <label>Jina<input name="name" required maxlength="60"></label>
+      <label>Namba ya simu<input name="phone" required inputmode="tel" placeholder="07XX XXX XXX"></label>
+      <label>Nenosiri (herufi 8+)<input name="password" type="password" required minlength="8" autocomplete="new-password"></label>
+    </div>
+    <button class="btn primary">Ongeza</button>
+  </form>
+</section>
+<section class="card"><div class="scroll"><table>
+  <tr><th>Jina</th><th>Simu</th><th>Nafasi</th><th>Aliingia</th><th>Hali</th><th></th></tr>
+  <% rows.forEach(u => { %>
+  <tr><td><b><%= u.name %></b></td><td><%= nicePhone(u.phone) %></td><td><%= u.role === 'owner' ? 'Mmiliki' : 'Muuzaji' %></td><td class="small"><%= u.last_login ? ago(u.last_login) : '-' %></td>
+    <td><span class="pill <%= u.active ? 'good' : 'bad' %>"><%= u.active ? 'Hai' : 'Amezuiwa' %></span></td>
+    <td><% if (u.role === 'staff') { %><form class="inline" method="post" action="/app/staff/<%= u.id %>/toggle"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn small"><%= u.active ? 'Zuia' : 'Ruhusu' %></button></form><% } %></td></tr>
+  <% }) %>
+</table></div></section>
+<%- include('../partials/footer') %>

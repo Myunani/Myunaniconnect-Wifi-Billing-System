@@ -1,0 +1,32 @@
+<%- include('head') %>
+<body>
+<div class="shell">
+  <aside class="side">
+    <a class="brand" href="/"><img src="/logo.webp" alt="" width="40" height="36"><span><b><%= brand %></b><small>WIFI BILLING</small></span></a>
+    <div class="who"><%= user.name %><% if (user.tenant_name) { %> · <%= user.tenant_name %><% } %></div>
+    <nav>
+      <% const L = (href, label, on) => { %><a href="<%= href %>" class="<%= on ? 'on' : '' %>"><%= label %></a><% }; %>
+      <% if (user.role === 'admin') { %>
+        <% L('/admin', 'Wapangaji', path === '/' || path.startsWith('/tenants')) %>
+        <% L('/admin/invoices', 'Ankara', path.startsWith('/invoices')) %>
+      <% } else { %>
+        <% L('/app', 'Dashibodi', path === '/') %>
+        <% if (user.role === 'owner') { %>
+          <% L('/app/devices', 'Vifaa', path.startsWith('/devices')) %>
+          <% L('/app/packages', 'Vifurushi', path.startsWith('/packages')) %>
+        <% } %>
+        <% L('/app/vouchers', 'Vocha', path.startsWith('/vouchers')) %>
+        <% if (user.role === 'owner') { %>
+          <% L('/app/payments', 'Malipo ya simu', path.startsWith('/payments')) %>
+          <% L('/app/staff', 'Wauzaji', path.startsWith('/staff')) %>
+          <% L('/app/settings', 'Mipangilio', path.startsWith('/settings')) %>
+          <% L('/app/billing', 'Ada ya Myunani', path.startsWith('/billing')) %>
+        <% } %>
+      <% } %>
+    </nav>
+    <form method="post" action="/logout"><input type="hidden" name="_csrf" value="<%= csrf %>"><button>Toka</button></form>
+  </aside>
+  <main class="main">
+    <% if (typeof tenant !== 'undefined' && tenant && tenant.status === 'pending') { %><div class="flash warn">⏳ Akaunti yako inasubiri kuidhinishwa na <%= brand %>. Unaweza kuweka vifaa, vifurushi na vocha sasa; wateja wataunganishwa mara tu itakapoidhinishwa.</div><% } %>
+    <% if (typeof tenant !== 'undefined' && tenant && tenant.status === 'suspended') { %><div class="flash error">⛔ Akaunti imesimamishwa: wateja hawawezi kuunganishwa. Wasiliana na <%= brand %>.</div><% } %>
+    <% if (flash) { %><div class="flash <%= flash.type %>" role="status"><%= flash.text %></div><% } %>

@@ -1,0 +1,57 @@
+<%- include('_head', { pageTitle: title + ' · WiFi' }) %>
+<body class="wf" style="--brand:<%= color %>">
+<main class="wf-main">
+  <header class="wf-head">
+    <span class="wf-badge" aria-hidden="true"><%= String(title).trim().charAt(0).toUpperCase() %></span>
+    <div><b><%= title %></b><small><%= d.name %><%= d.location ? ' · ' + d.location : '' %></small></div>
+  </header>
+
+  <% if (off) { %><p class="wf-off" role="alert">Huduma ya WiFi hii imesimamishwa kwa muda. Wasiliana na mmiliki<%= d.support_phone ? ': ' + nicePhone(d.support_phone) : '' %>.</p><% } %>
+  <% if (error) { %><p class="wf-err" role="alert"><%= error %></p><% } %>
+
+  <section class="wf-card">
+    <h1>Nunua WiFi</h1>
+    <% if (!packages.length) { %>
+      <p class="wf-muted">Hakuna kifurushi kwa sasa. Wasiliana na mmiliki wa WiFi.</p>
+    <% } else { %>
+    <form id="wf-pay" data-code="<%= d.code %>" <%= canPay && !off ? '' : 'data-off' %>>
+      <div class="wf-pkgs" role="radiogroup" aria-label="Vifurushi">
+        <% packages.forEach((p, i) => { %>
+        <label class="wf-pkg">
+          <input type="radio" name="packageId" value="<%= p.id %>" <%= i === 0 ? 'checked' : '' %>>
+          <span class="wf-pkg-t"><b><%= p.name %></b><small><%= duration(p.minutes) %> · <%= p.data_mb ? (p.data_mb >= 1024 ? +(p.data_mb / 1024).toFixed(1) + ' GB' : p.data_mb + ' MB') : 'Bila kikomo' %><%= p.devices_max > 1 ? ' · vifaa ' + p.devices_max : '' %></small></span>
+          <span class="wf-price"><%= money(p.price) %></span>
+        </label>
+        <% }) %>
+      </div>
+      <% if (canPay && !off) { %>
+      <label class="wf-lbl">Namba ya simu ya kulipia
+        <input type="tel" name="phone" inputmode="tel" autocomplete="tel" placeholder="07XX XXX XXX" maxlength="16" required></label>
+      <label class="wf-lbl">Mtandao
+        <select name="network">
+          <option value="">Tambua kwa namba</option>
+          <option value="Mpesa">M-Pesa (Vodacom)</option><option value="Tigo">Mixx by Yas</option>
+          <option value="Airtel">Airtel Money</option><option value="Halopesa">HaloPesa</option>
+        </select></label>
+      <button class="wf-btn">Lipa na uunganishwe</button>
+      <% if (mock) { %><p class="wf-muted small">⚠️ Hali ya majaribio: malipo yanakubaliwa yenyewe.</p><% } %>
+      <p class="wf-msg" id="wf-msg" aria-live="polite"></p>
+      <% } else { %>
+      <p class="wf-muted">Nunua vocha kwa muuzaji<%= d.support_phone ? ' (' + nicePhone(d.support_phone) + ')' : '' %>, kisha iweke hapa chini.</p>
+      <% } %>
+    </form>
+    <% } %>
+  </section>
+
+  <section class="wf-card">
+    <h2>Una vocha?</h2>
+    <form id="wf-connect" method="post" action="/p/<%= d.code %>/go">
+      <input type="hidden" name="ctx" value="<%= ctx %>">
+      <input name="code" class="wf-code" placeholder="Weka vocha" aria-label="Weka vocha" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="20" required>
+      <button class="wf-btn wf-dark">Unganisha</button>
+    </form>
+  </section>
+  <p class="wf-foot"><%= d.support_phone ? 'Msaada: ' + nicePhone(d.support_phone) + ' · ' : '' %>Inaendeshwa na <%= brand %></p>
+</main>
+</body>
+</html>

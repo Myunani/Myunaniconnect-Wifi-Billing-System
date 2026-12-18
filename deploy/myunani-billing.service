@@ -1,0 +1,21 @@
+[Unit]
+Description=Myunani WiFi Billing (wavuti + RADIUS)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=billing
+Group=billing
+WorkingDirectory=/opt/myunani-billing
+EnvironmentFile=/etc/myunani-billing.env
+ExecStart=/usr/bin/node src/server.js
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

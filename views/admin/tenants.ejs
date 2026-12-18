@@ -1,0 +1,21 @@
+<%- include('../partials/header') %>
+<div class="head"><h1>Wapangaji</h1></div>
+<div class="stats">
+  <div class="stat"><span>Wapangaji</span><b><%= rows.length %></b><small><%= rows.filter(t => t.status === 'pending').length %> wanasubiri</small></div>
+  <div class="stat"><span>Mauzo yao mwezi huu</span><b><%= money(totals.sales) %></b></div>
+  <div class="stat"><span>Ada mwezi huu</span><b><%= money(totals.fee) %></b><small>inakua</small></div>
+  <div class="stat"><span>Ankara hazijalipwa</span><b><%= money(totals.due) %></b><small><a href="/admin/invoices">Ankara →</a></small></div>
+</div>
+<section class="card">
+  <% if (!rows.length) { %><p class="muted">Bado hakuna mpangaji. Wanajisajili kupitia <a href="/signup">/signup</a>.</p><% } else { %>
+  <div class="scroll"><table>
+    <tr><th>Biashara</th><th>Simu</th><th>Hali</th><th>Vifaa</th><th class="r">Mauzo (mwezi)</th><th>%</th><th class="r">Ada</th><th class="r">Deni</th><th></th></tr>
+    <% rows.forEach(t => { %>
+    <tr><td><b><%= t.name %></b><br><span class="small muted"><%= t.region || '' %> · tangu <%= dateOnly(t.created_at) %></span></td><td><%= nicePhone(t.phone) %></td>
+      <td><span class="pill <%= { active: 'good', pending: 'warn', suspended: 'bad' }[t.status] %>"><%= { active: 'Hai', pending: 'Anasubiri', suspended: 'Amesimamishwa' }[t.status] %></span></td>
+      <td><%= t.live %> / <%= t.devices %></td><td class="r"><%= money(t.m.sales) %></td><td><%= Number(t.commission_pct) %></td><td class="r"><%= money(t.m.amount) %></td>
+      <td class="r"><%= t.due ? money(t.due) : '-' %></td><td><a class="btn small" href="/admin/tenants/<%= t.id %>">Fungua</a></td></tr>
+    <% }) %>
+  </table></div><% } %>
+</section>
+<%- include('../partials/footer') %>
