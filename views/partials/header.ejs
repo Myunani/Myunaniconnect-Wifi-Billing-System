@@ -6,24 +6,27 @@
     <div class="who"><%= user.name %><% if (user.tenant_name) { %> · <%= user.tenant_name %><% } %></div>
     <nav>
       <% const L = (href, label, on) => { %><a href="<%= href %>" class="<%= on ? 'on' : '' %>"><%= label %></a><% }; %>
+      <% const at = (p) => path === p || path.startsWith(p + '/'); %>
       <% if (user.role === 'admin') { %>
-        <% L('/admin', 'Wapangaji', path === '/' || path.startsWith('/tenants')) %>
-        <% L('/admin/invoices', 'Ankara', path.startsWith('/invoices')) %>
+        <% L('/admin', 'Wapangaji', path === '/admin' || at('/admin/tenants')) %>
+        <% L('/admin/invoices', 'Ankara', at('/admin/invoices')) %>
+        <% L('/admin/server', 'Seva', at('/admin/server')) %>
       <% } else { %>
-        <% L('/app', 'Dashibodi', path === '/') %>
+        <% L('/app', 'Dashibodi', path === '/app') %>
         <% if (user.role === 'owner') { %>
-          <% L('/app/devices', 'Vifaa', path.startsWith('/devices')) %>
-          <% L('/app/packages', 'Vifurushi', path.startsWith('/packages')) %>
+          <% L('/app/devices', 'Vifaa', at('/app/devices')) %>
+          <% L('/app/packages', 'Vifurushi', at('/app/packages')) %>
         <% } %>
-        <% L('/app/vouchers', 'Vocha', path.startsWith('/vouchers')) %>
+        <% L('/app/vouchers', 'Vocha', at('/app/vouchers')) %>
         <% if (user.role === 'owner') { %>
-          <% L('/app/payments', 'Malipo ya simu', path.startsWith('/payments')) %>
-          <% L('/app/staff', 'Wauzaji', path.startsWith('/staff')) %>
-          <% L('/app/settings', 'Mipangilio', path.startsWith('/settings')) %>
-          <% L('/app/billing', 'Ada ya Myunani', path.startsWith('/billing')) %>
+          <% L('/app/payments', 'Malipo ya simu', at('/app/payments')) %>
+          <% L('/app/staff', 'Wauzaji', at('/app/staff')) %>
+          <% L('/app/settings', 'Mipangilio', at('/app/settings')) %>
+          <% L('/app/billing', 'Ada ya Myunani', at('/app/billing')) %>
         <% } %>
       <% } %>
     </nav>
+    <a class="ai-link<%= path === '/ai' ? ' on' : '' %>" href="/ai">✨ Msaidizi wa AI</a>
     <a class="acct" href="/account">⚙ Akaunti yangu</a>
     <form method="post" action="/logout"><input type="hidden" name="_csrf" value="<%= csrf %>"><button>Toka</button></form>
   </aside>

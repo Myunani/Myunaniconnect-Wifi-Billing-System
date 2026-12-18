@@ -1,4 +1,5 @@
 require('dotenv').config();
+require('./ops'); // kumbukumbu ya makosa ya karibuni (ukurasa wa Seva) ianze mapema
 const path = require('path');
 const express = require('express');
 const session = require('express-session');
@@ -56,6 +57,7 @@ app.use(web.csrf);
 app.use(require('./routes/public'));
 app.use('/app', require('./routes/app'));
 app.use('/admin', require('./routes/admin'));
+app.use('/ai', require('./routes/ai'));
 
 app.use((req, res) => res.status(404).render('error', { title: 'Haipatikani', message: 'Ukurasa haupo.' }));
 app.use((err, req, res, next) => {

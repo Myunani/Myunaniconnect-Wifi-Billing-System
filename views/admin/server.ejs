@@ -1,0 +1,51 @@
+<%- include('../partials/header') %>
+<% const R = s.runner.last; const gb = (mb) => mb >= 1024 ? (mb / 1024).toFixed(1) + ' GB' : mb + ' MB'; const secs = (x) => x >= 86400 ? `siku ${Math.floor(x / 86400)}` : x >= 3600 ? `saa ${Math.floor(x / 3600)}` : `dakika ${Math.max(1, Math.floor(x / 60))}`; %>
+<div class="head"><h1>Seva</h1><a class="btn small" href="/admin/server?check=1">Angalia toleo jipya</a></div>
+<div class="stats">
+  <div class="stat"><span>Mfumo</span><b><%= s.app.commit || '—' %></b><small><%= s.app.subject || 'toleo halijulikani' %><% if (s.app.date) { %> · <%= dateOnly(s.app.date) %><% } %></small></div>
+  <div class="stat"><span>Database</span><b class="<%= s.db.ok ? 'good' : '' %>"><%= s.db.ok ? 'Iko sawa' : 'Tatizo' %></b><small><%= s.db.ok ? `${s.db.size_mb} MB · ${s.db.ms} ms` : s.db.error %></small></div>
+  <div class="stat"><span>RADIUS</span><b class="<%= s.radius.listening.length === 2 ? 'good' : '' %>"><%= !s.radius.enabled ? 'Imezimwa' : s.radius.listening.length === 2 ? 'Inasikiliza' : 'Tatizo' %></b><small>port <%= s.radius.listening.join(', ') || '-' %><% if (s.radius.failed.length) { %> · imeshindwa: <%= s.radius.failed.join(', ') %><% } %></small></div>
+  <div class="stat"><span>Vifaa hewani</span><b><%= s.db.devices_live ?? '-' %> / <%= s.db.devices ?? '-' %></b><small><%= s.db.online ?? 0 %> wateja hewani</small></div>
+</div>
+<% if (s.app.latest) { %><div class="flash <%= s.app.update_available ? 'warn' : 'success' %>"><%= s.app.update_available ? `Toleo jipya lipo GitHub: ${s.app.latest} (lililopo: ${s.app.commit}). Bonyeza "Sasisha mfumo".` : 'Mfumo uko kwenye toleo la karibuni.' %></div><% } %>
+<div class="grid g2">
+<section class="card">
+  <h2>Vitendo vya seva</h2>
+  <% if (!s.runner.installed) { %>
+  <p class="flash warn">Msaidizi wa seva bado haujawekwa. Kwenye VPS (kama root) endesha mara moja: <code>bash /opt/myunani-billing/deploy/update.sh</code>. Baada ya hapo vitufe hivi vitafanya kazi.</p>
+  <% } %>
+  <% [['backup', 'Backup sasa', 'Nakala ya database inahifadhiwa kwenye seva (siku 14 za mwisho).', ''], ['update', 'Sasisha mfumo', 'Backup kwanza, kisha toleo jipya kutoka GitHub. Kurasa zinakatika kwa sekunde chache.', 'Sasisha mfumo sasa? Backup itachukuliwa kwanza.'], ['restart', 'Washa upya', 'Kwa mfano baada ya kubadilisha /etc/myunani-billing.env (funguo za AI).', 'Washa upya mfumo sasa?']].forEach(([op, label, help, confirm]) => { %>
+  <form method="post" action="/admin/server/<%= op %>" class="op"<% if (confirm) { %> data-confirm="<%= confirm %>"<% } %>><input type="hidden" name="_csrf" value="<%= csrf %>">
+    <button class="btn <%= op === 'update' ? 'primary' : '' %>"<%= s.runner.installed ? '' : ' disabled' %>><%= label %></button><span class="muted small"><%= help %></span></form>
+  <% }) %>
+  <h3 style="margin-top:16px">Kazi ya mwisho</h3>
+  <% if (!R) { %><p class="muted">Bado hakuna.</p><% } else { %>
+  <p><b><%= LABEL[R.op] || R.op %></b> · <span class="pill <%= R.state === 'ok' ? 'good' : R.state === 'running' ? 'warn' : 'bad' %>"><%= { ok: 'Imefaulu', running: 'Inaendelea…', failed: 'Imeshindwa', invalid: 'Ombi batili' }[R.state] || R.state %></span>
+    <span class="muted small"><%= dateTime(R.finished_at || R.started_at) %></span></p>
+  <% if (R.output) { %><pre class="log"><%= R.output %></pre><% } %>
+  <% if (R.backups && R.backups.length) { %><p class="small muted">Backup za mwisho: <%= R.backups.slice(0, 3).join(' · ') %></p><% } %>
+  <% } %>
+</section>
+<section class="card">
+  <h2>Mashine</h2>
+  <table class="facts">
+    <tr><th>Jina</th><td><%= s.machine.hostname %></td></tr>
+    <tr><th>RAM inayotumika</th><td><%= s.machine.mem_used_pct %>% ya <%= gb(s.machine.mem_total_mb) %></td></tr>
+    <tr><th>Diski</th><td><%= s.machine.disk_used_pct ?? '-' %>% imejaa · <%= s.machine.disk_free_gb ?? '-' %> GB wazi</td></tr>
+    <tr><th>Mzigo (load)</th><td><%= s.machine.load.join(' · ') %> (CPU <%= s.machine.cpus %>)</td></tr>
+    <tr><th>Seva imewaka</th><td><%= secs(s.machine.uptime_s) %></td></tr>
+    <tr><th>Mfumo umewaka</th><td><%= secs(s.app.uptime_s) %> · Node <%= s.app.node %></td></tr>
+    <tr><th>RADIUS tangu kuwaka</th><td>Accept <%= s.radius.accept %> · Reject <%= s.radius.reject %> · Accounting <%= s.radius.acct %></td></tr>
+    <tr><th>Maombi yasiyojulikana</th><td><%= s.radius.unknown %><% if (s.radius.last_unknown_ip) { %> (mwisho kutoka <%= s.radius.last_unknown_ip %>)<% } %></td></tr>
+    <tr><th>Malipo yaliyokwama</th><td><%= s.db.stuck_payments ?? '-' %></td></tr>
+  </table>
+</section>
+</div>
+<section class="card">
+  <h2>Makosa ya karibuni <span class="muted small">(tangu mfumo ulipowaka; siri zimefichwa)</span></h2>
+  <% if (!errs.length) { %><p class="muted">Hakuna makosa. 👍</p><% } else { %>
+  <pre class="log"><% errs.forEach(e => { %><%= dateTime(e.at) %>  <%= e.text %>
+<% }) %></pre><% } %>
+  <p class="small muted">Unaweza pia kumuuliza <a href="/ai">Msaidizi wa AI</a>: "Seva iko salama?" au "Eleza makosa haya".</p>
+</section>
+<%- include('../partials/footer') %>

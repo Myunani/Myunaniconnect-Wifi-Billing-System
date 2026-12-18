@@ -4,6 +4,7 @@ const { pool } = require('../db');
 const { need, flash } = require('../web');
 const invoices = require('../invoices');
 const devices = require('../devices');
+const ops = require('../ops');
 const bcrypt = require('bcryptjs');
 const { int, email: toEmail } = require('../util');
 
@@ -124,6 +125,23 @@ router.post('/invoices/:id', async (req, res, next) => {
     flash(req, 'success', 'Ankara imesasishwa.');
     res.redirect(String(req.body.back || '').startsWith('/admin') ? req.body.back : '/admin/invoices');
   } catch (e) { next(e); }
+});
+
+// ---------- Seva: hali, backup, sasisha, washa upya (kupitia msaidizi wa root; hakuna shell)
+router.get('/server', async (req, res, next) => {
+  try {
+    res.render('admin/server', { title: 'Seva', s: await ops.status({ checkLatest: req.query.check === '1' }), LABEL: ops.LABEL, errs: ops.recentErrors(15) });
+  } catch (e) { next(e); }
+});
+router.post('/server/:op', (req, res) => {
+  try {
+    const r = ops.request(String(req.params.op));
+    flash(req, 'success', `Ombi la "${r.label}" limetumwa. Onyesha upya ukurasa baada ya dakika moja kuona matokeo.`);
+  } catch (e) {
+    if (!(e instanceof ops.OpsError)) console.error('[seva]', e.message);
+    flash(req, 'error', e instanceof ops.OpsError ? e.message : 'Ombi halikutumwa: ' + e.message);
+  }
+  res.redirect('/admin/server');
 });
 
 module.exports = router;

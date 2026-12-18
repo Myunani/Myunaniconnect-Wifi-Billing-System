@@ -45,14 +45,15 @@ systemctl enable --now postgresql
 
 say "4/9 Mtumiaji wa mfumo na msimbo"
 id -u "$APP_USER" >/dev/null 2>&1 || useradd --system --create-home --home-dir "/home/$APP_USER" --shell /usr/sbin/nologin "$APP_USER"
-# git inaendeshwa kama root, kisha mafaili yanapewa mtumiaji wa mfumo
+# msimbo ni wa root (git inaendeshwa kama root); mfumo (mtumiaji billing) unausoma tu
 if [ ! -d "$APP_DIR/.git" ]; then
   git clone --branch "$BRANCH" "$REPO" "$APP_DIR" || {
     echo "Imeshindwa kupakua msimbo kutoka $REPO. Angalia intaneti ya seva au anwani ya repo."; exit 1; }
 fi
 git -c safe.directory="$APP_DIR" -C "$APP_DIR" pull --ff-only
-chown -R "$APP_USER:$APP_USER" "$APP_DIR"
-sudo -u "$APP_USER" bash -c "cd '$APP_DIR' && npm ci --omit=dev --no-audit --no-fund"
+chown -R root:root "$APP_DIR"
+chmod -R a+rX,go-w "$APP_DIR"
+(cd "$APP_DIR" && npm ci --omit=dev --ignore-scripts --no-audit --no-fund --loglevel=error)
 
 say "5/9 Database na faili la siri ($ENV_FILE)"
 if [ ! -f "$ENV_FILE" ]; then
@@ -123,9 +124,8 @@ fi
 
 say "9/9 Backup ya kila usiku na masasisho ya usalama"
 install -d -m 750 -o postgres -g postgres /var/backups/myunani-billing
-cat > /etc/cron.d/myunani-billing-backup <<CRON
-30 2 * * * root bash $APP_DIR/deploy/backup.sh >> /var/log/myunani-billing-backup.log 2>&1
-CRON
+# scripts za root, backup ya kila usiku (cron) na msaidizi wa ukurasa wa "Seva"
+APP_DIR="$APP_DIR" APP_USER="$APP_USER" bash "$APP_DIR/deploy/install-ops.sh"
 dpkg-reconfigure -f noninteractive unattended-upgrades >/dev/null 2>&1 || true
 
 echo

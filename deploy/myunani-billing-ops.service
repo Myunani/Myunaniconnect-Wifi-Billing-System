@@ -1,0 +1,8 @@
+# Inaendesha kazi moja kati ya: backup | update | restart (angalia /usr/local/lib/myunani-billing/ops.sh)
+[Unit]
+Description=Myunani Billing: kazi ya seva (backup / sasisha / washa upya)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/bash /usr/local/lib/myunani-billing/ops.sh
+TimeoutStartSec=20min

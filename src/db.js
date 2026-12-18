@@ -170,6 +170,31 @@ ALTER TABLE invoices ADD COLUMN IF NOT EXISTS mode TEXT NOT NULL DEFAULT 'percen
 DO $$ BEGIN
   ALTER TABLE tenants ADD CONSTRAINT tenants_billing_mode CHECK (billing_mode IN ('percent','fixed') AND fixed_fee >= 0);
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+-- 3) Msaidizi wa AI: mazungumzo (historia inaongezwa tu, haibadilishwi) na vitendo vinavyosubiri "Thibitisha"
+CREATE TABLE IF NOT EXISTS ai_threads (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  tenant_id INTEGER REFERENCES tenants(id) ON DELETE CASCADE,
+  messages JSONB NOT NULL DEFAULT '[]',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ai_threads_user ON ai_threads (user_id, updated_at DESC);
+CREATE TABLE IF NOT EXISTS ai_actions (
+  id SERIAL PRIMARY KEY,
+  thread_id INTEGER NOT NULL REFERENCES ai_threads(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  tenant_id INTEGER REFERENCES tenants(id) ON DELETE CASCADE,
+  tool TEXT NOT NULL,
+  input JSONB NOT NULL,
+  summary TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','done','failed','cancelled','expired')),
+  result TEXT,
+  link TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  decided_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS ai_actions_thread ON ai_actions (thread_id, id);
 `;
 
 async function migrate() {

@@ -11,6 +11,8 @@ vifaa vyao, wanauza vocha au wateja wanalipa kwa simu, na Myunani Connect inapat
 | **Admin wa Myunani** (`/admin`) | Kuidhinisha au kusimamisha wapangaji, asilimia ya kila mmoja, ankara za kila mwezi, uchunguzi wa vifaa |
 | **Portal ya wateja** (`/p/<code>`) | Ukurasa wa kununua WiFi (M-Pesa, Tigo Pesa, Airtel Money, HaloPesa) au kuweka vocha |
 | **RADIUS** (UDP 1812/1813) | Inakubali au kukataa wateja, inaweka muda, kasi na kikomo cha data, na inahesabu matumizi |
+| **Msaidizi wa AI** (`/ai`) | Anaujua mfumo wote: anajibu maswali, anachunguza vifaa, anaandaa vitendo (vocha, vifurushi, wapangaji, ankara, seva) ambavyo mtumiaji anathibitisha |
+| **Seva** (`/admin/server`) | Hali ya mfumo, database, RADIUS, RAM na diski; vitufe vya backup, kusasisha na kuwasha upya |
 
 ### Vifaa vinavyosaidiwa
 - **MikroTik** (RouterOS 7): mmiliki anabandika **mstari mmoja** kwenye Terminal. Script inaweka RADIUS, ukurasa wa login, walled garden na jina la kifaa yenyewe.
@@ -34,6 +36,23 @@ Ukurasa wa kifaa unaonyesha hali yake moja kwa moja: ✓ script imewekwa, ✓ ki
 - Watumiaji wote wanaingia kwa **barua pepe** na nenosiri. Kila mmoja anaweza kubadilisha nenosiri lake ("Akaunti yangu"); admin anaweza kumwekea mpangaji nenosiri la muda akisahau.
 - CSRF kwenye fomu zote, vikao vya PostgreSQL, na kikomo cha majaribio ya kuingia.
 
+## Msaidizi wa AI
+Kila mtumiaji (admin, mmiliki, muuzaji) ana kitufe **✨ Msaidizi wa AI**. Msaidizi anajua jinsi mfumo unavyofanya kazi
+(vifaa, RADIUS, vocha, malipo, ada) na anatumia **zana** kusoma data halisi kabla ya kujibu.
+
+- **Ruhusa:** admin anaona wapangaji wote, ankara na seva; mmiliki anaona biashara yake tu; muuzaji anaona vocha na
+  vifurushi tu. Zana zinachagua `tenant_id` kutoka kwenye kikao, si kutoka kwa AI.
+- **Thibitisha kwanza:** kitendo chochote kinachobadilisha kitu (kutengeneza vocha, kuongeza kifurushi/kifaa/muuzaji,
+  kuidhinisha mpangaji, kuweka ada, ankara, backup, kusasisha seva) kinaonyeshwa kwenye kadi yenye **Thibitisha / Ghairi**.
+  Hakitekelezwi mpaka mtumiaji abonyeze; maelezo ya kadi yanaandikwa na mfumo (si na AI). Kitendo kisichothibitishwa
+  ndani ya dakika 30 kinaisha.
+- **Siri:** AI haipewi nenosiri, funguo za malipo, RADIUS secret wala token za setup. Nenosiri la muda (muuzaji mpya, au
+  admin akimsaidia aliyesahau) linaonyeshwa kwa mtumiaji tu. Vocha ambazo hazijatumika zinafichwa sehemu.
+- **Hakuna shell:** AI haiwezi kuendesha amri za Linux. Kazi za seva ni tatu tu (backup, sasisha, washa upya) kupitia
+  msaidizi wa root (`deploy/ops.sh`, systemd path), sawa na vitufe vya ukurasa wa Seva.
+- **Watoa huduma:** Claude kwanza (`ANTHROPIC_API_KEY`, modeli `claude-opus-5-5`), akishindwa Gemini (`GEMINI_API_KEY`),
+  kisha Groq (`AI2_API_KEY`). Weka angalau mmoja kwenye `/etc/myunani-billing.env`, kisha "Washa upya" kwenye ukurasa wa Seva.
+
 ## Kusimika kwenye VPS (mara moja)
 
 1. **Nunua VPS** ya Ubuntu 24.04 (1 GB RAM inatosha mwanzoni), mf. Contabo, Hetzner au DigitalOcean.
@@ -47,7 +66,11 @@ Ukurasa wa kifaa unaonyesha hali yake moja kwa moja: ✓ script imewekwa, ✓ ki
    Mwishoni script inaonyesha nenosiri la admin **mara moja tu**: liandike mahali salama.
 4. Fungua `https://billing.myunaniconnect.or.tz`, ingia kama admin, na wapangaji wajisajili kupitia `/signup`.
 
-Kusasisha baadaye: `sudo bash /opt/myunani-billing/deploy/update.sh`. Backup ya database inafanyika kila usiku (`/var/backups/myunani-billing`).
+Kusasisha baadaye: kitufe **Sasisha mfumo** kwenye `/admin/server`, au `sudo bash /opt/myunani-billing/deploy/update.sh`.
+Backup ya database inafanyika kila usiku (`/var/backups/myunani-billing`, siku 14).
+
+> **Seva iliyowekwa kabla ya msaidizi wa AI:** endesha `bash /opt/myunani-billing/deploy/update.sh` **mara mbili**
+> (ya kwanza inaleta msimbo mpya, ya pili inaweka msaidizi wa seva). Baada ya hapo msimbo ni wa root: programu inausoma tu.
 
 > **Muhimu:** `SEAL_KEY` iliyo kwenye `/etc/myunani-billing.env` usiipoteze wala usiibadilishe. Bila hiyo siri za vifaa na funguo za malipo hazifunguki.
 > Weka nakala yake mahali salama nje ya seva.

@@ -1,0 +1,10 @@
+# Inaangalia ombi la kazi ya seva kutoka kwa mfumo (ukurasa wa "Seva" au AI ya admin)
+[Unit]
+Description=Myunani Billing: maombi ya kazi za seva
+
+[Path]
+PathExists=/var/lib/myunani-billing/ops/request
+Unit=myunani-billing-ops.service
+
+[Install]
+WantedBy=multi-user.target

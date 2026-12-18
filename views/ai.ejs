@@ -1,0 +1,44 @@
+<%- include('partials/header') %>
+<div class="head ai-head">
+  <div><h1>✨ Msaidizi wa AI</h1>
+  <p class="muted small">Muulize chochote kuhusu <%= user.role === 'admin' ? 'wapangaji, ankara, vifaa na seva' : 'biashara yako ya WiFi' %>. Akiandaa kitendo (mf. kutengeneza vocha), hakitafanyika mpaka ubonyeze <b>Thibitisha</b>.</p></div>
+  <form method="post" action="/ai/new"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn small">+ Mazungumzo mapya</button></form>
+</div>
+<% if (!ready.length) { %><div class="flash warn"><%= user.role === 'admin' ? 'AI bado haijawashwa: weka ANTHROPIC_API_KEY (na kama akiba GEMINI_API_KEY / AI2_API_KEY) kwenye /etc/myunani-billing.env kwenye seva, kisha "Washa upya mfumo" kwenye ukurasa wa Seva.' : 'Msaidizi wa AI bado hajawashwa na ' + brand + '.' %></div><% } %>
+<section class="card chat" id="chat" data-thread="<%= threadId %>" data-csrf="<%= csrf %>">
+  <div class="msgs" id="msgs" aria-live="polite">
+    <% if (!items.length) { %>
+    <div class="msg ai intro"><p>Habari <%= user.name.split(' ')[0] %>! Mimi ni msaidizi wa <%= brand %>. Naweza kukusaidia kwa mfano:</p>
+      <div class="ideas">
+      <% const ideas = user.role === 'admin'
+          ? ['Nipe muhtasari wa mwezi huu', 'Wapangaji gani wanasubiri kuidhinishwa?', 'Ankara zipi hazijalipwa?', 'Seva iko salama? Kuna toleo jipya?']
+          : user.role === 'owner'
+          ? ['Mauzo ya leo ni kiasi gani?', 'Nisaidie kuunganisha MikroTik yangu', 'Kwa nini WiFi yangu haifanyi kazi?', 'Tengeneza vocha 20 za kifurushi cha saa 24']
+          : ['Kuna wateja wangapi hewani?', 'Tengeneza vocha 10 za kifurushi cha saa 24', 'Vocha hii inafanya kazi?']; %>
+      <% ideas.forEach(i => { %><button type="button" class="idea" data-idea="<%= i %>"><%= i %></button><% }) %>
+      </div></div>
+    <% } %>
+    <% items.forEach(m => { %>
+      <% if (m.who === 'action') { %>
+      <div class="msg action <%= m.status %>" data-action="<%= m.id %>">
+        <b>Kitendo kinachosubiri uthibitisho</b><p><%= m.summary %></p>
+        <% if (m.status === 'pending') { %>
+        <div class="row-btns"><button type="button" class="btn primary small" data-decide="confirm">✓ Thibitisha</button><button type="button" class="btn small" data-decide="cancel">Ghairi</button></div>
+        <% } else { %>
+        <p class="res"><span class="pill <%= m.status === 'done' ? 'good' : m.status === 'failed' ? 'bad' : '' %>"><%= { done: 'Kimetekelezwa', failed: 'Kimeshindwa', cancelled: 'Kimeghairiwa', expired: 'Muda umeisha' }[m.status] %></span> <%= m.result || '' %>
+        <% if (m.link) { %> <a href="<%= m.link %>">Fungua →</a><% } %></p>
+        <% } %>
+      </div>
+      <% } else { %>
+      <div class="msg <%= m.who %>" data-md="<%= m.who === 'ai' ? '1' : '' %>"><%= m.text %></div>
+      <% } %>
+    <% }) %>
+  </div>
+  <form class="ask" id="ask">
+    <textarea id="q" rows="2" maxlength="4000" placeholder="Andika swali au ombi lako…" required></textarea>
+    <button class="btn primary" id="send">Tuma</button>
+  </form>
+  <p class="muted small hint">Msaidizi hatumii shell, haoni nenosiri wala funguo za malipo, na anaweza kukosea: angalia kadi ya kitendo kabla ya kuthibitisha.</p>
+</section>
+<script src="/ai.js?v=<%= assetV %>" defer></script>
+<%- include('partials/footer') %>

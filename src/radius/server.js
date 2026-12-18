@@ -7,6 +7,9 @@ const vouchers = require('../vouchers');
 
 const { A, CODE } = R;
 const log = (...a) => { if (process.env.RADIUS_DEBUG) console.log('[radius]', ...a); };
+// takwimu tangu mfumo ulipowaka (ukurasa wa Seva na uchunguzi wa AI)
+const S = { listening: [], failed: [], accept: 0, reject: 0, unknown: 0, acct: 0, last_at: null, last_unknown_ip: null };
+const stats = () => ({ ...S, enabled: process.env.RADIUS_ENABLED !== 'false' });
 
 function rateAttrs(device, v, secondsLeft) {
   const out = [R.attr(A.SESSION_TIMEOUT, secondsLeft), R.attr(A.ACCT_INTERIM_INTERVAL, 300)];
@@ -43,8 +46,9 @@ async function handleAuth(msg, rinfo) {
     // CHAP bila Message-Authenticator: hakuna cha kuthibitisha kwa siri; NAS-Identifier au IP iliyozoeleka tu
     return dev.code === String(R.str(p, A.NAS_IDENTIFIER) || '').trim().toUpperCase() || dev.last_ip === rinfo.address;
   });
-  if (!d) { log('haijulikani', rinfo.address, R.str(p, A.NAS_IDENTIFIER)); return null; }
+  if (!d) { S.unknown++; S.last_unknown_ip = rinfo.address; log('haijulikani', rinfo.address, R.str(p, A.NAS_IDENTIFIER)); return null; }
   devices.markRadius(d, rinfo.address);
+  S.last_at = new Date().toISOString();
   if (p.code === CODE.STATUS_SERVER) return R.response(p, CODE.ACCESS_ACCEPT, [], d.secret);
 
   const plain = pap ? R.decryptPap(p, d.secret) : null;
@@ -54,6 +58,7 @@ async function handleAuth(msg, rinfo) {
   };
   const r = await vouchers.authorize(d, username, check, R.str(p, A.CALLING_STATION_ID));
   log(d.code, username, r.ok ? 'ACCEPT' : 'REJECT ' + r.reason);
+  if (r.ok) S.accept++; else S.reject++;
   if (!r.ok) return R.response(p, CODE.ACCESS_REJECT, [R.attr(A.REPLY_MESSAGE, r.reason)], d.secret);
   return R.response(p, CODE.ACCESS_ACCEPT, rateAttrs(d, r.voucher, r.secondsLeft), d.secret);
 }
@@ -62,8 +67,9 @@ async function handleAcct(msg, rinfo) {
   const p = R.decode(msg);
   if (p.code !== CODE.ACCOUNTING_REQUEST) return null;
   const d = await devices.identify(R.str(p, A.NAS_IDENTIFIER), rinfo.address, (dev) => R.verifyAccounting(p, dev.secret));
-  if (!d) { log('acct haijulikani', rinfo.address); return null; }
+  if (!d) { S.unknown++; S.last_unknown_ip = rinfo.address; log('acct haijulikani', rinfo.address); return null; }
   devices.markRadius(d, rinfo.address);
+  S.acct++; S.last_at = new Date().toISOString();
   const g = (o, gw) => (R.u32(p, o) || 0) + (R.u32(p, gw) || 0) * 4294967296;
   await vouchers.account(d, {
     status: R.u32(p, A.ACCT_STATUS_TYPE), sessionId: R.str(p, A.ACCT_SESSION_ID), username: R.str(p, A.USER_NAME),
@@ -88,7 +94,8 @@ function listen(port, handler, host) {
       setTimeout(() => recent.delete(key), 30e3).unref();
     }).catch((e) => { recent.delete(key); console.error('[radius]', e.message); });
   });
-  sock.on('error', (e) => console.error(`[radius] port ${port}:`, e.message));
+  sock.on('error', (e) => { if (!S.failed.includes(port)) S.failed.push(port); console.error(`[radius] port ${port}:`, e.message); });
+  sock.on('listening', () => { if (!S.listening.includes(port)) S.listening.push(port); });
   sock.bind(port, host);
   return sock;
 }
@@ -101,4 +108,4 @@ function start() {
   return socks;
 }
 
-module.exports = { start, handleAuth, handleAcct };
+module.exports = { start, handleAuth, handleAcct, stats };

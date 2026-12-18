@@ -17,7 +17,7 @@ function flash(req, type, text) { req.session.flash = { type, text }; }
 function locals(req, res, next) {
   res.locals.user = req.session.user || null;
   res.locals.flash = req.session.flash || null;
-  res.locals.path = req.path;
+  res.locals.path = req.path.replace(/\/+$/, '') || '/'; // njia kamili (mf. /app/devices), kwa kuangazia menyu
   delete req.session.flash;
   next();
 }
