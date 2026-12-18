@@ -16,7 +16,9 @@ const Anthropic = require('@anthropic-ai/sdk');
 const MODEL = () => process.env.AI_MODEL || 'claude-opus-5-5';
 const EFFORT = () => (['low', 'medium', 'high', 'xhigh', 'max'].includes(process.env.AI_EFFORT) ? process.env.AI_EFFORT : 'high');
 const GEMINI_BASE = () => (process.env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta/models').replace(/\/+$/, '');
-const GEMINI_MODELS = () => [...new Set([process.env.GEMINI_MODEL, 'gemini-2.5-pro', 'gemini-2.5-flash', 'gemini-flash-latest'].filter(Boolean))];
+// flash kwanza: ni ya haraka na ina kikomo kikubwa kwenye free tier; pro ni polepole (inatumika tu kama nyingine zimekataliwa)
+const GEMINI_MODELS = () => [...new Set([process.env.GEMINI_MODEL, 'gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.5-pro'].filter(Boolean))];
+const GEMINI_TIMEOUT = () => Math.min(180, Math.max(15, Number(process.env.GEMINI_TIMEOUT) || 60)) * 1000;
 const AI2_BASE = () => (process.env.AI2_BASE_URL || 'https://api.groq.com/openai/v1').replace(/\/+$/, '');
 const AI2_MODELS = () => [...new Set([process.env.AI2_MODEL, 'openai/gpt-oss-120b', 'llama-3.3-70b-versatile'].filter(Boolean))];
 
@@ -125,7 +127,7 @@ function toGemini(history) {
 }
 async function geminiCall(model, body) {
   const ctl = new AbortController();
-  const timer = setTimeout(() => ctl.abort(), 120_000);
+  const timer = setTimeout(() => ctl.abort(), GEMINI_TIMEOUT());
   try {
     const res = await fetch(`${GEMINI_BASE()}/${encodeURIComponent(model)}:generateContent`, {
       method: 'POST', signal: ctl.signal,
@@ -150,6 +152,8 @@ async function gemini({ system, history, tools }) {
   for (const model of GEMINI_MODELS()) {
     try { data = await geminiCall(model, body); break; } catch (e) {
       lastErr = e;
+      // muda ukiisha, modeli nyingine ya Google itachelewa pia: mpe mtoa huduma anayefuata badala ya kusubiri tena
+      if (e.message.endsWith('timeout')) throw e;
       if (![404, 429, 500, 502, 503, 504, 0].includes(e.status)) throw e;
     }
   }
