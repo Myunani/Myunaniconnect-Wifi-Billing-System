@@ -42,18 +42,20 @@ const vendors = {
   },
   omada: {
     // Omada External Portal: clientMac, apMac/gatewayMac, ssidName, radioId, vid, site, redirectUrl, target, targetPort, scheme
-    ctx: (q) => pick(q, ['clientMac', 'clientIp', 'apMac', 'gatewayMac', 'ssidName', 'radioId', 'vid', 'site', 'redirectUrl', 'target', 'targetPort', 'scheme', 't']),
+    ctx: (q) => pick(q, ['clientMac', 'clientIp', 'apMac', 'gatewayMac', 'ssidName', 'radioId', 'vid', 'site', 'redirectUrl', 'originUrl', 'target', 'targetPort', 'scheme', 't']),
     mac: (c) => c.clientMac,
     error: () => null,
     login(device, c, code) {
       const o = device.options || {};
-      const tpl = o.loginUrl || '{scheme}://{target}:{targetPort}/portal/radius/auth';
+      // Controller 5.3.1+ (na v6): fomu ya HTML kwenda /portal/radius/browserauth. /portal/radius/auth ya zamani inataka JSON
+      // (kivinjari hakiwezi kuituma kwa fomu, Omada hujibu -1001 "Invalid request parameters").
+      const tpl = o.loginUrl || '{scheme}://{target}:{targetPort}/portal/radius/browserauth';
       const q = { scheme: c.scheme || 'https', target: c.target, targetPort: c.targetPort || (c.scheme === 'http' ? '8088' : '8843'), ...c };
       if (!o.loginUrl && !c.target) return null;
       const u = safeLogin(fill(tpl, q), device);
       if (!u) return null;
-      const fields = { clientMac: c.clientMac, apMac: c.apMac, gatewayMac: c.gatewayMac, ssidName: c.ssidName, radioId: c.radioId,
-        vid: c.vid, site: c.site, redirectUrl: c.redirectUrl, authType: '2', username: code, password: code };
+      const fields = { clientMac: c.clientMac, clientIp: c.clientIp, apMac: c.apMac, gatewayMac: c.gatewayMac, ssidName: c.ssidName,
+        radioId: c.radioId, vid: c.vid, originUrl: c.originUrl || c.redirectUrl, authType: '2', username: code, password: code };
       return { form: { action: u.toString(), method: 'POST', fields: Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined)) } };
     },
   },
