@@ -25,7 +25,9 @@ function rateAttrs(device, v, secondsLeft) {
   if (up || down) {
     // MikroTik: "rx/tx" kwa mtazamo wa router = upload/download ya mteja
     if (device.vendor === 'mikrotik') out.push(R.vsa(R.VENDOR.MIKROTIK, R.MT.RATE_LIMIT, `${up || down}/${down || up}`));
-    else {
+    // Omada (portal ya RADIUS) inakataa WISPr-Bandwidth: mteja anabaki bila intaneti ("configuration failure").
+    // Kasi kwa Omada inawekwa kwenye controller (Rate Limit ya SSID).
+    else if (device.vendor !== 'omada') {
       if (bps(up)) out.push(R.vsa(R.VENDOR.WISPR, R.WISPR.BANDWIDTH_MAX_UP, bps(up)));
       if (bps(down)) out.push(R.vsa(R.VENDOR.WISPR, R.WISPR.BANDWIDTH_MAX_DOWN, bps(down)));
     }
