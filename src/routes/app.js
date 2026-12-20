@@ -119,6 +119,7 @@ router.post('/devices/:id', owner, async (req, res, next) => {
     if (gid && !(await pool.query('SELECT 1 FROM roaming_groups WHERE id=$1 AND tenant_id=$2', [gid, T(req)])).rowCount) { flash(req, 'error', 'Eneo hilo halipo.'); return res.redirect(`/app/devices/${int(req.params.id)}`); }
     const lan = String(req.body.tether_lan || 'bridge').trim();
     const opts = { noTether: req.body.no_tether === 'on', tetherLan: /^[A-Za-z0-9_.-]{1,40}$/.test(lan) ? lan : 'bridge' };
+    if (req.body.omada_rate !== undefined) opts.omadaRate = ['bps', 'kbps'].includes(req.body.omada_rate) ? req.body.omada_rate : 'off';
     const { rows: [old] } = await pool.query('SELECT vendor, options FROM devices WHERE id=$1 AND tenant_id=$2', [int(req.params.id), T(req)]);
     if (!old) return res.redirect('/app/devices');
     await pool.query('UPDATE devices SET name=$3, location=$4, group_id=$5, options = options || $6::jsonb WHERE id=$1 AND tenant_id=$2',

@@ -62,7 +62,8 @@
     <li><b>Portal Customization:</b> chagua <i>External Web Portal</i>, URL = Portal URL ya chini.</li>
     <li><b>Access Control → Pre-Authentication Access:</b> washa, ongeza URL <code><%= host %></code> na IP <code><%= radiusIp %></code>. Bonyeza <b>Apply</b>.</li>
   </ol>
-  <p class="muted small">Kasi (speed limit) ya vifurushi haitumwi kwa Omada: iweke kwenye controller, <b>Wi-Fi → SSID → Rate Limit</b>. Muda na idadi ya vifaa vinafanya kazi kama kawaida.</p>
+  <p class="muted small">Kasi (speed limit) ya vifurushi haitumwi kwa Omada mpaka uiwashe kwenye <a href="#mipangilio">Mipangilio ya kifaa</a> (majaribio).
+    Ikiwa imezimwa, weka kasi kwenye controller: <b>Wi-Fi → SSID → Rate Limit</b>.</p>
   <% } else { %>
   <ol class="steps">
     <li><b>Fungua Ruijie Cloud</b> (au ukurasa wa gateway ya Reyee) → <b>Authentication → Captive Portal</b> → ongeza portal mpya.</li>
@@ -103,6 +104,15 @@
           Baada ya kubadilisha, bandika tena mstari wa MikroTik (hatua ya 2 juu).</span>
         <% } else { %><span>AP za <%= LABEL[d.vendor] %> zenyewe haziwezi kufanya hivi. Inafanya kazi ukiwa na <b>MikroTik kama gateway</b> mbele ya AP hizi: washa hapa,
           kisha bandika mstari wa chini kwenye Terminal ya MikroTik hiyo.</span><% } %></div></label>
+    <% if (d.vendor === 'omada') { const om = (d.options || {}).omadaRate || 'off'; %>
+    <label style="max-width:420px">Kasi ya kifurushi kwa Omada (majaribio)
+      <select name="omada_rate">
+        <option value="off" <%= om === 'off' ? 'selected' : '' %>>Usitume kasi (salama)</option>
+        <option value="kbps" <%= om === 'kbps' ? 'selected' : '' %>>Jaribio A: tuma kasi kwa kbps</option>
+        <option value="bps" <%= om === 'bps' ? 'selected' : '' %>>Jaribio B: tuma kasi kwa bps</option>
+      </select>
+      <span class="muted small">Jaribu kwa vocha ya kifurushi chenye kasi. Mteja akikosa intaneti ("configuration failure"), rudisha "Usitume kasi".</span></label>
+    <% } %>
     <% if (d.vendor !== 'mikrotik') { %>
     <label style="max-width:320px">Interface ya MikroTik inayokwenda kwenye AP<input name="tether_lan" value="<%= lan %>" maxlength="40" pattern="[A-Za-z0-9_.\-]{1,40}"></label>
     <% if ((d.options || {}).noTether) { %>

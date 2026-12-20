@@ -25,11 +25,15 @@ function rateAttrs(device, v, secondsLeft) {
   if (up || down) {
     // MikroTik: "rx/tx" kwa mtazamo wa router = upload/download ya mteja
     if (device.vendor === 'mikrotik') out.push(R.vsa(R.VENDOR.MIKROTIK, R.MT.RATE_LIMIT, `${up || down}/${down || up}`));
-    // Omada (portal ya RADIUS) inakataa WISPr-Bandwidth: mteja anabaki bila intaneti ("configuration failure").
-    // Kasi kwa Omada inawekwa kwenye controller (Rate Limit ya SSID).
-    else if (device.vendor !== 'omada') {
-      if (bps(up)) out.push(R.vsa(R.VENDOR.WISPR, R.WISPR.BANDWIDTH_MAX_UP, bps(up)));
-      if (bps(down)) out.push(R.vsa(R.VENDOR.WISPR, R.WISPR.BANDWIDTH_MAX_DOWN, bps(down)));
+    else {
+      // Omada: WISPr kwa bps ilifanya EAP110 ikwame ("configuration failure"), hivyo kwa Omada ni hiari ya kifaa (majaribio):
+      // off (chaguo-msingi) | bps | kbps
+      const mode = device.vendor === 'omada' ? ((device.options || {}).omadaRate || 'off') : 'bps';
+      const val = (s) => (mode === 'kbps' ? Math.max(1, Math.round(bps(s) / 1000)) : bps(s));
+      if (mode !== 'off') {
+        if (bps(up)) out.push(R.vsa(R.VENDOR.WISPR, R.WISPR.BANDWIDTH_MAX_UP, val(up)));
+        if (bps(down)) out.push(R.vsa(R.VENDOR.WISPR, R.WISPR.BANDWIDTH_MAX_DOWN, val(down)));
+      }
     }
   }
   if (v.data_mb) {
