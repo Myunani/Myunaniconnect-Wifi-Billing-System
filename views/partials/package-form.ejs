@@ -9,8 +9,8 @@
     <label>Kipimo<select name="unit"><% [['min','Dakika'],['hour','Saa'],['day','Siku'],['week','Wiki'],['month','Mwezi (siku 30)']].forEach(([k, l]) => { %><option value="<%= k %>" <%= u[0] === k ? 'selected' : '' %>><%= l %></option><% }) %></select></label>
   </div>
   <div class="row">
-    <label>Kasi ya kupakua ↓ <span class="muted">(acha tupu = kasi kamili)</span><input name="rate_down" placeholder="kasi kamili" value="<%= p ? p.rate_down || '' : '' %>"></label>
-    <label>Kasi ya kupakia ↑ <span class="muted">(hiari)</span><input name="rate_up" placeholder="kasi kamili" value="<%= p ? p.rate_up || '' : '' %>"></label>
+    <label>Kasi ya kupakua ↓ <span class="muted">(acha tupu = kasi kamili)</span><input name="rate_down" placeholder="mf. 3M (Mbps) au 512k" value="<%= p ? p.rate_down || '' : '' %>"></label>
+    <label>Kasi ya kupakia ↑ <span class="muted">(hiari)</span><input name="rate_up" placeholder="mf. 2M" value="<%= p ? p.rate_up || '' : '' %>"></label>
     <label>Data, GB <span class="muted">(hiari)</span><input name="data_gb" type="number" min="0.1" step="0.1" placeholder="bila kikomo" value="<%= p && p.data_mb ? +(p.data_mb / 1024).toFixed(2) : '' %>"></label>
     <label>Vifaa kwa vocha<input name="devices_max" type="number" min="1" max="10" value="<%= p ? p.devices_max : 1 %>"></label>
     <label>Eneo<select name="group_id"><option value="">Maeneo yote</option><% groups.forEach(g => { %><option value="<%= g.id %>" <%= p && p.group_id === g.id ? 'selected' : '' %>><%= g.name %></option><% }) %></select></label>

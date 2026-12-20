@@ -239,7 +239,7 @@ async function packageForm(req) {
   const b = req.body;
   const name = String(b.name || '').trim().slice(0, 50), price = int(b.price), minutes = int(b.amount) * (UNITS[b.unit] || 0);
   const dataMb = b.data_gb ? Math.round(Number(b.data_gb) * 1024) : null;
-  const rate = (s) => { s = String(s || '').trim().toUpperCase(); return /^\d+(\.\d+)?[KM]?$/.test(s) ? s : null; };
+  const rate = (s) => { s = String(s || '').trim().toUpperCase().replace(/\s*(MBPS|MB)$/, 'M').replace(/\s*(KBPS|KB)$/, 'K'); return /^\d+(\.\d+)?[KM]?$/.test(s) ? (/[KM]$/.test(s) ? s : s + 'M') : null; };
   const devicesMax = Math.min(10, Math.max(1, int(b.devices_max, 1)));
   const gid = int(b.group_id) || null;
   if (name.length < 2) return { err: 'Andika jina la kifurushi (mf. Saa 24).' };

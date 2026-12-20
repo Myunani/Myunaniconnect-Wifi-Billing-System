@@ -24,8 +24,9 @@ const hosted = (d) => d.vendor === 'omada' && !!(d.options || {}).omadaSite && o
 
 function rateAttrs(device, v, secondsLeft) {
   const out = [R.attr(A.SESSION_TIMEOUT, secondsLeft), R.attr(A.ACCT_INTERIM_INTERVAL, 60)];
-  const up = v.rate_up, down = v.rate_down;
-  const bps = (s) => { const m = String(s || '').match(/^(\d+(?:\.\d+)?)([kKmM]?)$/); if (!m) return 0; return Math.round(Number(m[1]) * ({ k: 1e3, m: 1e6 }[m[2].toLowerCase()] || 1)); };
+  const unit = (s) => (/^\d+(\.\d+)?$/.test(String(s || '').trim()) ? String(s).trim() + 'M' : s); // namba tupu = Mbps
+  const up = unit(v.rate_up), down = unit(v.rate_down);
+  const bps = (s) => { const m = String(s || '').match(/^(\d+(?:\.\d+)?)([kKmM]?)$/); if (!m) return 0; return Math.round(Number(m[1]) * ({ k: 1e3, m: 1e6 }[m[2].toLowerCase()] || 1e6)); };
   if (up || down) {
     // MikroTik: "rx/tx" kwa mtazamo wa router = upload/download ya mteja
     if (device.vendor === 'mikrotik') out.push(R.vsa(R.VENDOR.MIKROTIK, R.MT.RATE_LIMIT, `${up || down}/${down || up}`));

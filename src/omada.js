@@ -71,11 +71,11 @@ async function api(method, path, body) {
 }
 
 const omadaMac = (m) => String(m || '').toUpperCase().replace(/[^0-9A-F]/g, '').replace(/(..)(?!$)/g, '$1-');
-// "2M", "512k", "1.5M" -> Kbps (Omada: 1-10485760 Kbps)
+// "2M", "512k", "1.5M" -> Kbps; namba tupu ("2") = Mbps (Omada: 1-10485760 Kbps)
 function kbps(s) {
   const m = String(s || '').trim().match(/^(\d+(?:\.\d+)?)\s*([kKmM]?)$/);
   if (!m) return 0;
-  const v = Number(m[1]) * ({ k: 1, m: 1000 }[m[2].toLowerCase()] || 0.001);
+  const v = Number(m[1]) * ({ k: 1, m: 1000 }[m[2].toLowerCase()] || 1000);
   return Math.min(10485760, Math.max(0, Math.round(v)));
 }
 
