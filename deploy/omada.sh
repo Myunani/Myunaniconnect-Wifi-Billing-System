@@ -32,6 +32,11 @@ print("" if d is None else d)' "$1"; }
 
 # ---- 1. RAM / swap
 mem_mb=$(awk '/MemTotal/{print int($2/1024)}' /proc/meminfo)
+if [ "$mem_mb" -lt 1800 ] && [ "${OMADA_FORCE:-}" != 1 ]; then
+  echo "Seva ina RAM ${mem_mb} MB tu. Controller ya Omada inahitaji takriban 1.5 GB peke yake, na billing pamoja na database"
+  echo "zingekosa nafasi. Ongeza RAM kwanza (Vultr: Settings > Change Plan, angalau 2 GB), kisha endesha script hii tena."
+  exit 1
+fi
 swap_mb=$(awk '/SwapTotal/{print int($2/1024)}' /proc/meminfo)
 if [ $((mem_mb + swap_mb)) -lt 3500 ] && [ ! -f /swapfile-omada ]; then
   say "RAM ${mem_mb} MB + swap ${swap_mb} MB ni ndogo: naongeza swap ya 2 GB"

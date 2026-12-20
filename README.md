@@ -95,7 +95,7 @@ ambavyo kifaa kilituma, na fomu ya kubadilisha Login URL au majina ya sehemu bil
 ## Controller ya Omada ya Myunani (speed kwa kila kifurushi)
 
 Omada haikubali speed kutoka RADIUS, kwa hiyo billing inaendesha controller yake (kama SwiftNode) na kuweka speed ya kila
-vocha kupitia Omada Open API. Mara moja kwenye VPS (inahitaji RAM ~1.5 GB zaidi; script inaongeza swap ikiwa ndogo):
+vocha kupitia Omada Open API. Mara moja kwenye VPS (seva inahitaji RAM ya angalau 2 GB; script inakataa ikiwa ni ndogo na inaongeza swap):
 
     sudo bash /opt/myunani-billing/deploy/omada.sh
 
