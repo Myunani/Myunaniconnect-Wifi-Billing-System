@@ -67,6 +67,7 @@
       <li><b>Jaza hapa</b> MAC ya EAP (lebo ya nyuma) na username/password ulizoweka kwenye EAP:
         <form method="post" action="/app/devices/<%= d.id %>/omada-pair" class="row" style="margin-top:8px;align-items:end">
           <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <label>Jina la WiFi (SSID)<input name="ssid" required maxlength="32" value="<%= oo.omadaSsid || tenantName %>" autocomplete="off"></label>
           <label>MAC ya EAP<input name="mac" required maxlength="17" placeholder="C0-3A-55-FE-53-5E" autocomplete="off"></label>
           <label>Username ya EAP<input name="username" required maxlength="64" autocomplete="off"></label>
           <label>Password ya EAP<input name="password" type="password" required maxlength="64" autocomplete="new-password"></label>
@@ -77,7 +78,14 @@
     <p><b>EAP zilizounganishwa:</b> <% oo.omadaAps.forEach(m => { %><code><%= m %></code> <% }) %></p>
     <% } %>
     <% if (oo.omadaSite) { %>
-    <p class="muted small">WiFi ya wateja (SSID na portal) kwenye site ya kifaa hiki inawekwa na Myunani Connect. Ukiunganisha EAP mpya, wajulishe.</p>
+    <% if (oo.omadaWifiAt) { %>
+    <p class="small">✅ WiFi <b><%= oo.omadaSsid %></b> (wazi, bila nywila) na ukurasa wa vocha vimewekwa kwenye EAP zote za kifaa hiki.</p>
+    <% } %>
+    <form method="post" action="/app/devices/<%= d.id %>/omada-wifi" class="row" style="align-items:end">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <label>Jina la WiFi (SSID)<input name="ssid" required maxlength="32" value="<%= oo.omadaSsid || tenantName %>" autocomplete="off"></label>
+      <button class="btn"><%= oo.omadaWifiAt ? 'Badilisha / weka upya WiFi' : 'Weka WiFi' %></button>
+    </form>
     <% if (omadaAccount && omadaAccount.u) { %>
     <details><summary class="small">Akaunti mpya ya kuingia kwenye EAP (baada ya kuunganishwa)</summary>
       <p class="small">Username: <code><%= omadaAccount.u %></code> · Password: <code><%= omadaAccount.p %></code><br>
@@ -135,7 +143,7 @@
           Baada ya kubadilisha, bandika tena mstari wa MikroTik (hatua ya 2 juu).</span>
         <% } else { %><span>AP za <%= LABEL[d.vendor] %> zenyewe haziwezi kufanya hivi. Inafanya kazi ukiwa na <b>MikroTik kama gateway</b> mbele ya AP hizi: washa hapa,
           kisha bandika mstari wa chini kwenye Terminal ya MikroTik hiyo.</span><% } %></div></label>
-    <% if (d.vendor === 'omada') { const om = (d.options || {}).omadaRate || 'off'; %>
+    <% if (d.vendor === 'omada' && !(omadaHosted && (d.options || {}).omadaSite)) { const om = (d.options || {}).omadaRate || 'off'; %>
     <label style="max-width:420px">Kasi ya kifurushi kwa Omada (majaribio)
       <select name="omada_rate">
         <option value="off" <%= om === 'off' ? 'selected' : '' %>>Usitume kasi (salama)</option>

@@ -97,7 +97,8 @@ router.get('/devices/:id', owner, async (req, res, next) => {
       FROM access_points a WHERE a.device_id=$1 ORDER BY live DESC, a.last_seen DESC LIMIT 500`, [d.id])).rows;
     const groups = (await pool.query('SELECT * FROM roaming_groups WHERE tenant_id=$1 ORDER BY name', [T(req)])).rows;
     const lan = /^[A-Za-z0-9_.-]{1,40}$/.test((d.options || {}).tetherLan || '') ? d.options.tetherLan : 'bridge';
-    res.render('app/device', { title: d.name, d, aps, groups, base: b, host: new URL(b).hostname, radiusIp: await radiusIp(req),
+    const { rows: [tn] } = await pool.query('SELECT name FROM tenants WHERE id=$1', [T(req)]);
+    res.render('app/device', { title: d.name, d, aps, groups, base: b, host: new URL(b).hostname, radiusIp: await radiusIp(req), tenantName: (tn && tn.name) || '',
       command: `/tool fetch url="${b}/setup/${d.setup_token}.rsc" dst-path=myunani.rsc; :delay 2s; /import myunani.rsc`,
       ttlCommand: `/tool fetch url="${b}/setup/${d.setup_token}/ttl.rsc?lan=${lan}" dst-path=myunani-ttl.rsc; :delay 2s; /import myunani-ttl.rsc`, lan,
       omadaHosted: omada.enabled(),
@@ -117,6 +118,31 @@ function deviceAccountPassword() {
   }
   return out.join('');
 }
+// SSID, RADIUS profile, portal na ruhusa za kabla ya vocha kwenye site ya kifaa (controller ya Myunani)
+const ssidName = (s) => String(s || '').trim().replace(/[^\x20-\x7e]/g, '').slice(0, 32);
+async function provisionWifi(req, d, site, ssid) {
+  const b = base(req), o = d.options || {};
+  await omada.provision(site, { ssid, oldSsid: o.omadaSsid, nasId: d.code, secret: d.secret, radiusIp: await radiusIp(req),
+    portalUrl: `${b}/p/${d.code}`, host: new URL(b).hostname });
+  await pool.query(`UPDATE devices SET options = options || $3::jsonb WHERE id=$1 AND tenant_id=$2`,
+    [d.id, T(req), JSON.stringify({ omadaSsid: ssid, omadaWifiAt: new Date().toISOString() })]);
+  await devices.reload();
+}
+router.post('/devices/:id/omada-wifi', owner, async (req, res, next) => {
+  const id = int(req.params.id);
+  const back = (type, msg) => { flash(req, type, msg); res.redirect(`/app/devices/${id}#omada`); };
+  try {
+    const d = await devices.get(T(req), id);
+    if (!d || d.vendor !== 'omada' || !(d.options || {}).omadaSite || !omada.enabled()) return res.redirect(`/app/devices/${id}`);
+    const ssid = ssidName(req.body.ssid);
+    if (ssid.length < 2) return back('error', 'Andika jina la WiFi (herufi 2 hadi 32, bila emoji).');
+    await provisionWifi(req, d, d.options.omadaSite, ssid);
+    back('success', `WiFi "${ssid}" na ukurasa wa vocha vimewekwa kwenye EAP. Ndani ya dakika 1-2 simu zitaiona.`);
+  } catch (e) {
+    if (e.code !== undefined || /^Omada/.test(e.message)) return back('error', `Omada: ${e.message}`);
+    next(e);
+  }
+});
 router.post('/devices/:id/omada-pair', owner, async (req, res, next) => {
   const id = int(req.params.id);
   const back = (type, msg) => { flash(req, type, msg); res.redirect(`/app/devices/${id}#omada`); };
@@ -129,6 +155,8 @@ router.post('/devices/:id/omada-pair', owner, async (req, res, next) => {
     const username = String(req.body.username || '').trim().slice(0, 64), password = String(req.body.password || '').slice(0, 64);
     if (!username || !password) return back('error', 'Weka username na password za EAP.');
     const o = d.options || {};
+    const ssid = ssidName(req.body.ssid) || o.omadaSsid;
+    if (!ssid || ssid.length < 2) return back('error', 'Andika jina la WiFi ambalo wateja wataliona (herufi 2 hadi 32).');
     let site = o.omadaSite;
     if (!site) {
       const { rows: [t] } = await pool.query('SELECT name FROM tenants WHERE id=$1', [T(req)]);
@@ -138,6 +166,11 @@ router.post('/devices/:id/omada-pair', owner, async (req, res, next) => {
         [id, T(req), JSON.stringify({ omadaSite: site, omadaAccount: secret.seal({ u: 'myunani', p: pass }) })]);
       await devices.reload();
     }
+    // WiFi na portal vinawekwa kwenye site kabla ya EAP kufika: ikiunganishwa inapokea mipangilio yote
+    let wifiErr = null;
+    if (ssid !== o.omadaSsid || !o.omadaWifiAt) {
+      try { await provisionWifi(req, { ...d, options: { ...o, omadaSite: site } }, site, ssid); } catch (e) { wifiErr = e.message; console.error('Omada WiFi', d.code, e.message); }
+    }
     try { await omada.adopt(site, mac, username, password); } catch (e) {
       const m = e.code === -39000 ? 'Controller haijaiona EAP hii bado. Hakikisha umeweka Inform URL kwenye EAP (hatua ya 1), subiri dakika 1-2, kisha jaribu tena.'
         : `Omada imekataa: ${e.message}`;
@@ -145,7 +178,8 @@ router.post('/devices/:id/omada-pair', owner, async (req, res, next) => {
     }
     const aps = [...new Set([...(o.omadaAps || []), mac.replace(/(..)(?!$)/g, '$1-')])];
     await pool.query(`UPDATE devices SET options = options || $3::jsonb WHERE id=$1 AND tenant_id=$2`, [id, T(req), JSON.stringify({ omadaAps: aps })]);
-    back('success', 'EAP imeanza kuunganishwa. Ndani ya dakika 1-3 itakuwa tayari. Kisha jaribu vocha kwa simu.');
+    if (wifiErr) return back('error', `EAP imeanza kuunganishwa, lakini WiFi/portal haikuwekwa (${wifiErr}). Bofya "Weka WiFi" hapa chini kujaribu tena.`);
+    back('success', `EAP imeanza kuunganishwa na WiFi "${ssid}" imewekwa. Ndani ya dakika 1-3 itakuwa tayari. Kisha jaribu vocha kwa simu.`);
   } catch (e) {
     if (e.code !== undefined) return back('error', `Omada: ${e.message}`);
     next(e);
