@@ -55,6 +55,37 @@
     <li><b>Subiri neno "TAYARI"</b><br><span class="muted">Kisha unganisha simu kwenye WiFi: ukurasa wa kununua utafunguka.</span></li>
   </ol>
   <% } else if (d.vendor === 'omada') { %>
+  <% if (omadaHosted) { const oo = d.options || {}; %>
+  <div class="card" id="omada" style="margin:0 0 16px;border:2px solid var(--brand, #e8590c)">
+    <h3 style="margin-top:0">Controller ya Myunani <span class="pill good">inapendekezwa</span></h3>
+    <p class="muted small">EAP inasimamiwa na controller iliyo kwenye seva ya Myunani: <b>kasi ya kila kifurushi</b> inafanya kazi, vocha ikifutwa mteja anatolewa hewani,
+      na hakuna kompyuta inayohitaji kuwaka saa 24.</p>
+    <ol class="steps">
+      <li><b>Kwenye EAP yenyewe</b> (fungua IP yake kwenye kivinjari) → <b>System / Management → Controller Settings</b> →
+        <b>Inform URL / Controller IP</b> = <code id="inform"><%= radiusIp %></code> <button type="button" class="btn small" data-copy="inform">Nakili</button> → Save.
+        <br><span class="muted small">Kama EAP iko kwenye controller nyingine (mf. ya kompyuta), iondoe huko kwanza: <b>Devices → EAP → Forget</b>.</span></li>
+      <li><b>Jaza hapa</b> MAC ya EAP (lebo ya nyuma) na username/password ulizoweka kwenye EAP:
+        <form method="post" action="/app/devices/<%= d.id %>/omada-pair" class="row" style="margin-top:8px;align-items:end">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <label>MAC ya EAP<input name="mac" required maxlength="17" placeholder="C0-3A-55-FE-53-5E" autocomplete="off"></label>
+          <label>Username ya EAP<input name="username" required maxlength="64" autocomplete="off"></label>
+          <label>Password ya EAP<input name="password" type="password" required maxlength="64" autocomplete="new-password"></label>
+          <button class="btn primary">Unganisha EAP</button>
+        </form></li>
+    </ol>
+    <% if ((oo.omadaAps || []).length) { %>
+    <p><b>EAP zilizounganishwa:</b> <% oo.omadaAps.forEach(m => { %><code><%= m %></code> <% }) %></p>
+    <% } %>
+    <% if (oo.omadaSite) { %>
+    <p class="muted small">WiFi ya wateja (SSID na portal) kwenye site ya kifaa hiki inawekwa na Myunani Connect. Ukiunganisha EAP mpya, wajulishe.</p>
+    <% if (omadaAccount && omadaAccount.u) { %>
+    <details><summary class="small">Akaunti mpya ya kuingia kwenye EAP (baada ya kuunganishwa)</summary>
+      <p class="small">Username: <code><%= omadaAccount.u %></code> · Password: <code><%= omadaAccount.p %></code><br>
+      <span class="muted">Omada inabadilisha akaunti ya EAP iwe hii. Usiitume kwa mtu.</span></p></details>
+    <% } } %>
+  </div>
+  <p class="muted small">Unatumia controller yako mwenyewe badala yake? Fuata hatua hizi:</p>
+  <% } %>
   <ol class="steps">
     <li><b>Fungua Omada Controller</b> (au Omada Cloud) → chagua site → <b>Settings → Authentication → Portal → Create New Portal</b>.</li>
     <li><b>SSID & Network:</b> chagua WiFi ya hotspot. <b>Authentication Type:</b> <i>RADIUS Server</i>.</li>

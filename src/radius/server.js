@@ -3,6 +3,7 @@
 const dgram = require('dgram');
 const R = require('./packet');
 const devices = require('../devices');
+const omada = require('../omada');
 const vouchers = require('../vouchers');
 
 const { A, CODE } = R;
@@ -18,6 +19,9 @@ function apOf(p) {
   return ap;
 }
 
+// Omada iliyo kwenye controller ya Myunani (site yake inajulikana): kasi inawekwa kwa Open API ya controller
+const hosted = (d) => d.vendor === 'omada' && !!(d.options || {}).omadaSite && omada.enabled();
+
 function rateAttrs(device, v, secondsLeft) {
   const out = [R.attr(A.SESSION_TIMEOUT, secondsLeft), R.attr(A.ACCT_INTERIM_INTERVAL, 60)];
   const up = v.rate_up, down = v.rate_down;
@@ -28,7 +32,8 @@ function rateAttrs(device, v, secondsLeft) {
     else {
       // Omada: WISPr kwa bps ilifanya EAP110 ikwame ("configuration failure"), hivyo kwa Omada ni hiari ya kifaa (majaribio):
       // off (chaguo-msingi) | bps | kbps
-      const mode = device.vendor === 'omada' ? ((device.options || {}).omadaRate || 'off') : 'bps';
+      const o = device.options || {};
+      const mode = device.vendor === 'omada' ? (hosted(device) ? 'off' : (o.omadaRate || 'off')) : 'bps';
       const val = (s) => (mode === 'kbps' ? Math.max(1, Math.round(bps(s) / 1000)) : bps(s));
       if (mode !== 'off') {
         if (bps(up)) out.push(R.vsa(R.VENDOR.WISPR, R.WISPR.BANDWIDTH_MAX_UP, val(up)));
@@ -74,6 +79,7 @@ async function handleAuth(msg, rinfo) {
   log(d.code, username, r.ok ? 'ACCEPT' : 'REJECT ' + r.reason);
   if (r.ok) S.accept++; else S.reject++;
   if (!r.ok) return R.response(p, CODE.ACCESS_REJECT, [R.attr(A.REPLY_MESSAGE, r.reason)], d.secret);
+  if (hosted(d)) omada.applyRate(d.options.omadaSite, R.str(p, A.CALLING_STATION_ID), r.voucher.rate_up, r.voucher.rate_down);
   return R.response(p, CODE.ACCESS_ACCEPT, rateAttrs(d, r.voucher, r.secondsLeft), d.secret);
 }
 
@@ -92,6 +98,11 @@ async function handleAcct(msg, rinfo) {
     mac: R.str(p, A.CALLING_STATION_ID), ip: R.ip(p, A.FRAMED_IP), apMac: ap ? ap.mac : null,
     bytesIn: g(A.ACCT_INPUT_OCTETS, A.ACCT_INPUT_GIGAWORDS), bytesOut: g(A.ACCT_OUTPUT_OCTETS, A.ACCT_OUTPUT_GIGAWORDS),
   });
+  // Accounting-Start: mteja sasa yupo kwenye controller, weka kasi tena (ya kwanza inaweza kuwa ilikuta hajaonekana)
+  if (hosted(d) && R.u32(p, A.ACCT_STATUS_TYPE) === 1) {
+    const v = await vouchers.find(d.tenant_id, R.str(p, A.USER_NAME)).catch(() => null);
+    if (v) omada.applyRate(d.options.omadaSite, R.str(p, A.CALLING_STATION_ID), v.rate_up, v.rate_down, [1e3, 10e3]);
+  }
   return R.response(p, CODE.ACCOUNTING_RESPONSE, [], d.secret);
 }
 

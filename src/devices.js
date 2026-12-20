@@ -6,7 +6,7 @@ const { randomCode } = require('./util');
 let byCode = new Map(), all = [], loadedAt = 0, loading = null;
 
 async function reload() {
-  const { rows } = await pool.query(`SELECT d.id, d.tenant_id, d.vendor, d.code, d.secret, d.last_ip, d.radius_seen_at, d.group_id, t.status tenant_status
+  const { rows } = await pool.query(`SELECT d.id, d.tenant_id, d.vendor, d.code, d.secret, d.last_ip, d.radius_seen_at, d.group_id, d.options, t.status tenant_status
     FROM devices d JOIN tenants t ON t.id = d.tenant_id`);
   all = rows.map((r) => ({ ...r, secret: secret.open(r.secret).s || '' })).filter((d) => d.secret);
   byCode = new Map(all.map((d) => [d.code.toUpperCase(), d]));

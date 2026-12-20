@@ -5,6 +5,7 @@ const bcrypt = require('bcryptjs');
 const { pool } = require('../db');
 const { need, flash } = require('../web');
 const devices = require('../devices');
+const omada = require('../omada');
 const vouchers = require('../vouchers');
 const pay = require('../pay');
 const secret = require('../secret');
@@ -98,8 +99,57 @@ router.get('/devices/:id', owner, async (req, res, next) => {
     const lan = /^[A-Za-z0-9_.-]{1,40}$/.test((d.options || {}).tetherLan || '') ? d.options.tetherLan : 'bridge';
     res.render('app/device', { title: d.name, d, aps, groups, base: b, host: new URL(b).hostname, radiusIp: await radiusIp(req),
       command: `/tool fetch url="${b}/setup/${d.setup_token}.rsc" dst-path=myunani.rsc; :delay 2s; /import myunani.rsc`,
-      ttlCommand: `/tool fetch url="${b}/setup/${d.setup_token}/ttl.rsc?lan=${lan}" dst-path=myunani-ttl.rsc; :delay 2s; /import myunani-ttl.rsc`, lan });
+      ttlCommand: `/tool fetch url="${b}/setup/${d.setup_token}/ttl.rsc?lan=${lan}" dst-path=myunani-ttl.rsc; :delay 2s; /import myunani-ttl.rsc`, lan,
+      omadaHosted: omada.enabled(),
+      omadaAccount: (d.options || {}).omadaAccount ? secret.open(d.options.omadaAccount) : null });
   } catch (e) { next(e); }
+});
+
+// ---------- Omada: unganisha EAP kwenye controller ya Myunani (site ya kifaa hiki inaundwa mara ya kwanza)
+// Akaunti ya EAP baada ya adopt: Omada inaibadilisha iwe akaunti ya site (10+ herufi, kubwa/ndogo/namba/alama, bila herufi mbili mfululizo)
+function deviceAccountPassword() {
+  const sets = ['ABCDEFGHJKLMNPQRSTUVWXYZ', 'abcdefghijkmnpqrstuvwxyz', '23456789', '@#$%&*'];
+  const out = [];
+  for (let i = 0; i < 14; i++) {
+    const set = sets[i % 4];
+    let c; do { c = set[crypto.randomInt(set.length)]; } while (out.length && out[out.length - 1] === c);
+    out.push(c);
+  }
+  return out.join('');
+}
+router.post('/devices/:id/omada-pair', owner, async (req, res, next) => {
+  const id = int(req.params.id);
+  const back = (type, msg) => { flash(req, type, msg); res.redirect(`/app/devices/${id}#omada`); };
+  try {
+    if (!omada.enabled()) return back('error', 'Controller ya Myunani haijawashwa bado. Wasiliana na Myunani Connect.');
+    const d = await devices.get(T(req), id);
+    if (!d || d.vendor !== 'omada') return res.redirect('/app/devices');
+    const mac = String(req.body.mac || '').toUpperCase().replace(/[^0-9A-F]/g, '');
+    if (mac.length !== 12) return back('error', 'Weka MAC sahihi ya EAP (iko kwenye lebo nyuma yake, mf. C0-3A-55-FE-53-5E).');
+    const username = String(req.body.username || '').trim().slice(0, 64), password = String(req.body.password || '').slice(0, 64);
+    if (!username || !password) return back('error', 'Weka username na password za EAP.');
+    const o = d.options || {};
+    let site = o.omadaSite;
+    if (!site) {
+      const { rows: [t] } = await pool.query('SELECT name FROM tenants WHERE id=$1', [T(req)]);
+      const pass = deviceAccountPassword();
+      site = await omada.createSite(`${(t && t.name) || 'Mpangaji'} - ${d.name} (${d.code})`, 'myunani', pass);
+      await pool.query(`UPDATE devices SET options = options || $3::jsonb WHERE id=$1 AND tenant_id=$2`,
+        [id, T(req), JSON.stringify({ omadaSite: site, omadaAccount: secret.seal({ u: 'myunani', p: pass }) })]);
+      await devices.reload();
+    }
+    try { await omada.adopt(site, mac, username, password); } catch (e) {
+      const m = e.code === -39000 ? 'Controller haijaiona EAP hii bado. Hakikisha umeweka Inform URL kwenye EAP (hatua ya 1), subiri dakika 1-2, kisha jaribu tena.'
+        : `Omada imekataa: ${e.message}`;
+      return back('error', m);
+    }
+    const aps = [...new Set([...(o.omadaAps || []), mac.replace(/(..)(?!$)/g, '$1-')])];
+    await pool.query(`UPDATE devices SET options = options || $3::jsonb WHERE id=$1 AND tenant_id=$2`, [id, T(req), JSON.stringify({ omadaAps: aps })]);
+    back('success', 'EAP imeanza kuunganishwa. Ndani ya dakika 1-3 itakuwa tayari. Kisha jaribu vocha kwa simu.');
+  } catch (e) {
+    if (e.code !== undefined) return back('error', `Omada: ${e.message}`);
+    next(e);
+  }
 });
 router.get('/devices/:id/status', owner, async (req, res, next) => {
   try {
@@ -264,9 +314,17 @@ router.post('/vouchers/:id/void', owner, async (req, res, next) => {
   try {
     // Vocha inayotumika pia inafutwa: haiingii tena. Mauzo yake yanabaki kwenye takwimu (activated_at haibadiliki).
     const r = await pool.query(`UPDATE vouchers v SET status='void' FROM vouchers o WHERE v.id=o.id AND v.id=$1 AND v.tenant_id=$2
-      AND v.status IN ('unused','active') RETURNING v.code, o.status AS was`, [int(req.params.id), T(req)]);
+      AND v.status IN ('unused','active') RETURNING v.code, o.status AS was, v.macs, v.device_id`, [int(req.params.id), T(req)]);
     const x = r.rows[0];
+    // EAP kwenye Omada controller ya Myunani: mteja aliye hewani anatolewa sasa hivi
+    let kicked = false;
+    if (x && x.was === 'active' && x.device_id && (x.macs || []).length && omada.enabled()) {
+      const { rows: [dv] } = await pool.query('SELECT options FROM devices WHERE id=$1 AND tenant_id=$2', [x.device_id, T(req)]);
+      const site = dv && (dv.options || {}).omadaSite;
+      if (site) kicked = await omada.unauth(site, x.macs).then(() => true, (e) => { console.error('Omada unauth', e.message); return false; });
+    }
     flash(req, x ? 'success' : 'error', !x ? 'Vocha hii haipo au imekwisha isha muda wake.'
+      : x.was === 'active' && kicked ? `Vocha ${x.code} imefutwa na mteja ametolewa hewani.`
       : x.was === 'active' ? `Vocha ${x.code} imefutwa. Haitaingia tena. Kama mteja yuko hewani sasa, mtoe kwenye kifaa (Omada: Clients → Unauthorize; MikroTik: IP → Hotspot → Active → Remove), la sivyo ataendelea mpaka muda wa vocha uishe.`
       : `Vocha ${x.code} imefutwa.`);
     res.redirect('/app/vouchers?status=' + (x && x.was === 'active' ? 'active' : 'unused'));

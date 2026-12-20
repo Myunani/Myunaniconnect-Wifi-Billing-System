@@ -91,3 +91,20 @@ Kwenye majaribio (si production) kuna mtoa malipo "Majaribio", ambaye anakubali 
 MikroTik imejaribiwa kikamilifu. Kwa Omada na Ruijie, majina ya vigezo vya portal yanatofautiana kati ya matoleo ya firmware.
 Kifaa cha kwanza cha kila aina kikiunganishwa, admin aangalie **Admin → mpangaji → Vifaa na uchunguzi**: pale kuna vigezo halisi
 ambavyo kifaa kilituma, na fomu ya kubadilisha Login URL au majina ya sehemu bila kubadilisha msimbo.
+
+## Controller ya Omada ya Myunani (speed kwa kila kifurushi)
+
+Omada haikubali speed kutoka RADIUS, kwa hiyo billing inaendesha controller yake (kama SwiftNode) na kuweka speed ya kila
+vocha kupitia Omada Open API. Mara moja kwenye VPS (inahitaji RAM ~1.5 GB zaidi; script inaongeza swap ikiwa ndogo):
+
+    sudo bash /opt/myunani-billing/deploy/omada.sh
+
+Script inaweka docker na `mbentley/omada-controller:6`, inafungua port 29810-29817, 8088, 8843 na 8043, inaweka admin
+(nywila iko `/root/omada-admin.txt`, root tu) na kuandika `OMADA_CID`, `OMADA_CLIENT_ID`, `OMADA_CLIENT_SECRET` kwenye
+`/etc/myunani-billing.env`. Ni salama kuiendesha tena (inasasisha image tu).
+
+Kwa kila kifaa cha Omada: mpangaji anaweka **Inform URL** ya EAP = IP ya seva, kisha **Vifaa → kifaa → Unganisha EAP** (MAC na
+akaunti ya EAP). Billing inatengeneza site yake na kuikubali (adopt) EAP. Kisha admin anaweka kwenye site hiyo (ukurasa wa
+controller `https://IP:8043`): SSID, RADIUS profile (IP ya seva, secret na NAS ID ya kifaa) na portal ya External Web Portal yenye
+URL ya portal ya kifaa. Vocha ikikubaliwa, billing inaweka speed ya kifurushi kwa MAC ya mteja; vocha inayotumika ikifutwa,
+mteja anatolewa hewani.

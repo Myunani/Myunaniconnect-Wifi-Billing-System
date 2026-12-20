@@ -12,6 +12,7 @@ const pay = require('../pay');
 const devices = require('../devices');
 const secret = require('../secret');
 const portalcfg = require('../portalcfg');
+const omada = require('../omada');
 const { duration, phone255, normCode, normMac } = require('../util');
 
 const router = express.Router();
@@ -146,6 +147,37 @@ router.post('/p/:code/go', limit(200), async (req, res, next) => {
     }
     const origin = out.form ? new URL(out.form.action).origin : null;
     render(res, 'portal/handoff', { d, code: vo.code, form: out.form || null, redirect: out.redirect || null, manual: false, voucher: vo, duration, portalUi: portalcfg.normalize }, origin);
+  } catch (e) { next(e); }
+});
+
+// EAP iliyo kwenye Omada controller ya Myunani: fomu ya handoff inakuja hapa (HTTPS halali), nasi tunaipeleka kwa
+// controller iliyo kwenye seva hii (/portal/radius/browserauth). Controller inauliza RADIUS yetu, kisha inamfungulia mteja.
+const OMADA_FIELDS = ['clientMac', 'clientIp', 'apMac', 'gatewayMac', 'ssidName', 'radioId', 'vid', 'originUrl', 'authType', 'username', 'password'];
+router.post('/omada/auth/:code', limit(200), async (req, res, next) => {
+  try {
+    const s = req.get('sec-fetch-site');
+    if (s && s !== 'same-origin' && s !== 'none') return res.status(403).send('Ombi batili');
+    const d = await loadDevice(req.params.code);
+    if (!d || d.vendor !== 'omada' || !(d.options || {}).omadaSite || !omada.enabled()) return res.status(404).render('error', { title: 'Haipatikani', message: 'WiFi hii haijasajiliwa.' });
+    const b = req.body || {};
+    const f = Object.fromEntries(OMADA_FIELDS.filter((k) => b[k] !== undefined && b[k] !== '').map((k) => [k, String(b[k]).slice(0, 300)]));
+    f.authType = '2';
+    const ctx = { clientMac: f.clientMac, clientIp: f.clientIp, apMac: f.apMac, gatewayMac: f.gatewayMac, ssidName: f.ssidName, radioId: f.radioId, vid: f.vid, redirectUrl: f.originUrl };
+    const back = (msg) => res.redirect(303, `/p/${d.code}?${new URLSearchParams({ ...Object.fromEntries(Object.entries(ctx).filter(([, v]) => v)), err: msg, mcv: String(f.username || '').slice(0, 20) })}`);
+    let r;
+    try {
+      r = await omada.request('POST', `${omada.cfg().portal}/portal/radius/browserauth`, new URLSearchParams(f).toString(),
+        { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Forwarded-For': req.ip });
+    } catch (e) { console.error('Omada portal', e.message); return back('Imeshindikana kuwasiliana na mfumo wa WiFi. Jaribu tena.'); }
+    const loc = r.headers.location;
+    const ok = (r.json && r.json.errorCode === 0) || (r.status >= 300 && r.status < 400 && loc);
+    if (!ok) {
+      console.error('Omada browserauth', d.code, r.status, r.json ? `${r.json.errorCode} ${r.json.msg}` : r.text.slice(0, 120));
+      return back('Vocha imekubaliwa lakini WiFi haikuweza kukufungulia. Jaribu tena baada ya sekunde chache.');
+    }
+    // Imefunguliwa: mpeleke alikokuwa anaenda (http/https tu)
+    const dest = [loc, f.originUrl].find((u) => /^https?:\/\//i.test(String(u || '')));
+    res.redirect(303, dest || 'http://neverssl.com/');
   } catch (e) { next(e); }
 });
 
