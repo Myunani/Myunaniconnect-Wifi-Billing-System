@@ -262,9 +262,14 @@ router.get('/vouchers/print', async (req, res, next) => {
 });
 router.post('/vouchers/:id/void', owner, async (req, res, next) => {
   try {
-    const r = await pool.query("UPDATE vouchers SET status='void' WHERE id=$1 AND tenant_id=$2 AND status='unused' RETURNING code", [int(req.params.id), T(req)]);
-    flash(req, r.rowCount ? 'success' : 'error', r.rowCount ? `Vocha ${r.rows[0].code} imefutwa.` : 'Vocha iliyokwisha tumika haifutwi.');
-    res.redirect('/app/vouchers?status=unused');
+    // Vocha inayotumika pia inafutwa: haiingii tena. Mauzo yake yanabaki kwenye takwimu (activated_at haibadiliki).
+    const r = await pool.query(`UPDATE vouchers v SET status='void' FROM vouchers o WHERE v.id=o.id AND v.id=$1 AND v.tenant_id=$2
+      AND v.status IN ('unused','active') RETURNING v.code, o.status AS was`, [int(req.params.id), T(req)]);
+    const x = r.rows[0];
+    flash(req, x ? 'success' : 'error', !x ? 'Vocha hii haipo au imekwisha isha muda wake.'
+      : x.was === 'active' ? `Vocha ${x.code} imefutwa. Haitaingia tena. Kama mteja yuko hewani sasa, mtoe kwenye kifaa (Omada: Clients → Unauthorize; MikroTik: IP → Hotspot → Active → Remove), la sivyo ataendelea mpaka muda wa vocha uishe.`
+      : `Vocha ${x.code} imefutwa.`);
+    res.redirect('/app/vouchers?status=' + (x && x.was === 'active' ? 'active' : 'unused'));
   } catch (e) { next(e); }
 });
 

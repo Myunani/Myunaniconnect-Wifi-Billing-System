@@ -37,7 +37,7 @@
       <td><span class="pill <%= S[v.status][0] %>"><%= S[v.status][1] %></span></td>
       <td class="small"><%= v.source === 'payment' ? 'Simu' : 'Karatasi' %></td><td class="small"><%= v.device || '-' %></td>
       <td class="small nowrap"><%= v.expires_at ? dateTime(v.expires_at) : '-' %></td>
-      <td><% if (v.status === 'unused' && user.role === 'owner') { %><form class="inline" method="post" action="/app/vouchers/<%= v.id %>/void" data-confirm="Futa vocha <%= v.code %>?"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn small danger">Futa</button></form><% } %></td></tr>
+      <td><% if ((v.status === 'unused' || v.status === 'active') && user.role === 'owner') { %><form class="inline" method="post" action="/app/vouchers/<%= v.id %>/void" data-confirm="<%= v.status === 'active' ? `Futa vocha ${v.code} inayotumika? Mteja hataweza kuingia tena kwa vocha hii.` : `Futa vocha ${v.code}?` %>"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn small danger">Futa</button></form><% } %></td></tr>
     <% }) %>
   </table></div><% } %>
 </section>
